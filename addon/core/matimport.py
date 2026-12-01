@@ -1,4 +1,5 @@
-# UPKGBlend - standalone Unity .mat import (v1.3.55).
+# SPDX-License-Identifier: GPL-3.0-or-later
+# UPKGBlend - standalone Unity .mat import (v1.3.56).
 #
 # Select one or more objects, then drag a .mat file into the 3D viewport (or use File > Import > Unity Material,
 # or the button in the UPKG Import panel). The .mat is converted to Blender nodes with the same converter the
@@ -16,10 +17,13 @@ import time
 import traceback
 
 import bpy
+
+ADDON_PACKAGE = __package__.rsplit(".", 1)[0]
 from bpy.props import EnumProperty, StringProperty, CollectionProperty
 from bpy_extras.io_utils import ImportHelper
 
 from . import build, package, progress, unity_scan
+from .addon_utils import get_addon, get_preferences, default_export_dir
 from . import unity_assets as ua
 
 _JOB = None
@@ -33,7 +37,7 @@ def busy():
 
 
 def _export_root(prefs):
-    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else os.path.expanduser("~/unity_assets_exported")
+    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else default_export_dir(ADDON_PACKAGE)
 
 
 # ================================================================== the job
@@ -333,7 +337,7 @@ def _tick():
 class UPKG_OT_import_unity_material(bpy.types.Operator, ImportHelper):
     bl_idname = "import_scene.unity_material"
     bl_label = "Unity Material (.mat)"
-    bl_description = "Convert a Unity .mat file to Blender nodes and put it on the selected objects"
+    bl_description = "Convert a Unity .mat file into a Blender material on the selected objects"
     filename_ext = ".mat"
     filter_glob: StringProperty(default="*.mat", options={'HIDDEN'})
 
@@ -348,13 +352,11 @@ class UPKG_OT_import_unity_material(bpy.types.Operator, ImportHelper):
             ('NEW_SLOT', "New material slot", "Keep the existing materials and add this one as a new slot"),
         ),
         default='ACTIVE_SLOT',
-        description="Only used for a single .mat file. With several .mat files they are matched to slots by "
-                    "material name first, then fill the remaining slots in order",
+        description="Where to put the material. With several .mat files, they are matched by name",
     )
     texture_folder: StringProperty(
         name="Texture folder", subtype='DIR_PATH', default="",
-        description="Optional: a folder to search first for the textures (the .mat folder and its parents up to "
-                    "the Unity Assets folder are always searched)",
+        description="Optional folder to check first for textures. The .mat's own folder is always searched",
     )
 
     def draw(self, context):
@@ -368,8 +370,17 @@ class UPKG_OT_import_unity_material(bpy.types.Operator, ImportHelper):
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
+    @classmethod
+    def poll(cls, context):
+        addon = get_addon(context)
+        return bool(addon and addon.preferences.experimental_features)
+
     def execute(self, context):
         global _JOB
+        addon = get_addon(context)
+        if not addon or not addon.preferences.experimental_features:
+            self.report({'WARNING'}, "Enable experimental features in UPKGBlend Preferences to use loose .mat import")
+            return {'CANCELLED'}
         if _JOB is not None or progress.state["active"]:
             self.report({'ERROR'}, "An UPKGBlend import is already running")
             return {'CANCELLED'}
@@ -382,7 +393,10 @@ class UPKG_OT_import_unity_material(bpy.types.Operator, ImportHelper):
             self.report({'ERROR'}, "No .mat file selected")
             return {'CANCELLED'}
         names = [o.name for o in context.selected_objects if o.type in SHAPE_TYPES]
-        prefs = context.preferences.addons[__package__].preferences
+        prefs = get_preferences(context)
+        if prefs is None:
+            self.report({'ERROR'}, "UPKGBlend preferences are not ready. Please retry in a moment.")
+            return {'CANCELLED'}
         extra = bpy.path.abspath(self.texture_folder) if self.texture_folder else ""
         _JOB = MatJob(paths, names, self.apply_mode, extra, prefs)
         progress.begin()
@@ -402,11 +416,15 @@ class IO_FH_unity_material(bpy.types.FileHandler):
 
     @classmethod
     def poll_drop(cls, context):
-        return context.area is not None and context.area.type == 'VIEW_3D'
+        addon = get_addon(context)
+        return bool(addon and addon.preferences.experimental_features and
+                    context.area is not None and context.area.type == 'VIEW_3D')
 
 
 def menu_func_import(self, context):
-    self.layout.operator(UPKG_OT_import_unity_material.bl_idname, text="Unity Material (.mat)")
+    addon = get_addon(context)
+    if addon and addon.preferences.experimental_features:
+        self.layout.operator(UPKG_OT_import_unity_material.bl_idname, text="Unity Material (.mat)")
 
 
 classes = (
@@ -423,6 +441,8 @@ def register():
 
 def unregister():
     global _JOB
+    if bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.unregister(_tick)
     if _JOB is not None:
         _JOB.cancelled = True
         _JOB = None

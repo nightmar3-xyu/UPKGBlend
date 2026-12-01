@@ -1,4 +1,5 @@
-#2026 UKPGBlend - ADDON DEVELOPED BY XYLON THE PROTOGEN - OFFICIAL V 1.3.55
+# SPDX-License-Identifier: GPL-3.0-or-later
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.62
 
 import json
 import os
@@ -14,7 +15,10 @@ from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatPrope
 import bpy.utils.previews
 from bpy_extras.io_utils import ImportHelper
 
+ADDON_PACKAGE = __package__.rsplit(".", 1)[0]
+
 from . import build, package, progress
+from .addon_utils import get_preferences, default_export_dir
 from . import unity_assets as ua
 from . import shader_maps as sm
 
@@ -41,6 +45,11 @@ _PICKER_STATE = {
     "audio_count": 0,
     "light_count": 0,
     "camera_count": 0,
+    "picker_asset_items": [],
+    "picker_material_items": [],
+    "picker_texture_items": [],
+    "active_mat_guid": "",
+    "active_tex_guid": "",
     "mat_picker_touched": False,
     "confirmed": False,
     "cancelled": False,
@@ -60,7 +69,7 @@ WHAT_TO_IMPORT_NAMES = (
 
 
 def _export_root_from_prefs(prefs):
-    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else os.path.expanduser("~/unity_assets_exported")
+    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else default_export_dir(ADDON_PACKAGE)
 
 
 def _reset_preview_cache():
@@ -95,25 +104,44 @@ def _tex_enum_items(self, context):
 def _on_mat_gallery_select(self, context):
     _PICKER_STATE["mat_picker_touched"] = True
     chosen = getattr(self, "mat_gallery", "")
+    _PICKER_STATE["active_mat_guid"] = chosen
     for it in self.materials:
         if it.guid == chosen:
             it.selected = True
 
 
+def _on_tex_gallery_select(self, context):
+    _PICKER_STATE["active_tex_guid"] = getattr(self, "tex_gallery", "")
+
+
+def _on_gallery_choice_selected(self, context):
+    kind = getattr(self, "kind", "")
+    key = "selected_%s_guids" % kind.lower()
+    selected = _PICKER_STATE.setdefault(key, set())
+    if self.selected:
+        selected.add(self.guid)
+    else:
+        selected.discard(self.guid)
+
+
 def _start_job(context, paths, opts, selected_guids=None):
     global _JOB
-    prefs = context.preferences.addons[__package__].preferences
+    prefs = get_preferences(context)
+    if prefs is None:
+        raise RuntimeError("UPKGBlend preferences are not available yet. Please retry after Blender finishes loading.")
     root = _export_root_from_prefs(prefs)
     full_opts = {n: getattr(context.window_manager.upkg_import_defaults, n, True) for n in OPT_NAMES}
     full_opts.update(opts)
     full_opts["auto_link"] = prefs.auto_link_materials
     full_opts["cleanup_orphans"] = prefs.cleanup_orphans
+    full_opts["max_extract_size_gb"] = prefs.max_extract_size_gb
+    full_opts["prefab_import_behavior"] = prefs.prefab_import_behavior
     _JOB = Job(paths, full_opts, root, scene=context.scene, selected_guids=selected_guids)
     progress.begin()
     bpy.app.timers.register(_tick, first_interval=0.05)
 
 
-def _preview_package(fp, load_thumbnails=True):
+def _preview_package(fp, load_thumbnails=True, max_extract_size_gb=8.0, thumbnail_limit=100):
     """Lightweight pre-scan of a .unitypackage for the Stage 2 asset picker."""
     global _MAT_ENUM_ITEMS, _TEX_ENUM_ITEMS, _THUMB_TEMP_DIR
     _reset_preview_cache()
@@ -126,9 +154,12 @@ def _preview_package(fp, load_thumbnails=True):
     mat_count = tex_count = anim_count = audio_count = 0
     light_count = camera_count = 0
     mat_enum, tex_enum = [], []
+    thumbnails_loaded = [0]
 
     def _load_icon(key_prefix, guid, src_path, ext):
         if not (load_thumbnails and pcoll is not None and thumb_dir is not None):
+            return 0
+        if thumbnail_limit > 0 and thumbnails_loaded[0] >= thumbnail_limit:
             return 0
         if not src_path or not os.path.isfile(src_path):
             return 0
@@ -137,12 +168,14 @@ def _preview_package(fp, load_thumbnails=True):
         try:
             shutil.copy2(src_path, tpath)
             prev = pcoll.load("%s_%s" % (key_prefix, guid), tpath, 'IMAGE')
+            thumbnails_loaded[0] += 1
             return prev.icon_id
         except Exception:
             return 0
 
     try:
-        for _ in package.extract_iter(fp, temp):
+        max_bytes = int(max_extract_size_gb * (1024**3)) if max_extract_size_gb > 0 else 0
+        for _ in package.extract_iter(fp, temp, max_total_size=max_bytes):
             pass
         entries = package.scan(temp)
         for guid, e in sorted(entries.items(), key=lambda kv: kv[1].unity_path.lower()):
@@ -208,6 +241,13 @@ def _preview_package(fp, load_thumbnails=True):
         # files must stay on disk until _reset_preview_cache() runs (when the
         # dialog closes / unregisters).  See _reset_preview_cache().
 
+    # Keep the gallery in two visually consistent groups: placeholders first,
+    # then assets with real image previews. This prevents icon-less entries
+    # interrupting the thumbnail grid.
+    mat_rows.sort(key=lambda row: (bool(row[3]), row[1].casefold()))
+    tex_rows.sort(key=lambda row: (bool(row[3]), row[1].casefold()))
+    mat_enum = [(g, n, path, icon, i) for i, (g, n, path, icon) in enumerate(mat_rows)]
+    tex_enum = [(g, n, path, icon, i) for i, (g, n, path, icon) in enumerate(tex_rows)]
     _MAT_ENUM_ITEMS = mat_enum
     _TEX_ENUM_ITEMS = tex_enum
     return {
@@ -231,111 +271,150 @@ def _preview_package(fp, load_thumbnails=True):
 
 # ============================================================ preferences & shared defaults
 class UPKG_ImportDefaults(bpy.types.PropertyGroup):
-    import_models: BoolProperty(name="Models (.fbx .obj .dae .gltf)", default=True)
-    convert_materials: BoolProperty(name="Convert .mat to Blender materials", default=True)
-    import_prefabs: BoolProperty(name="Prefabs (hierarchy, best effort)", default=True)
-    import_scenes: BoolProperty(name="Scenes (.unity, can be huge)", default=False)
-    import_animations: BoolProperty(name="Animations (.anim)", default=True)
-    export_audio: BoolProperty(name="Export audio", default=True)
+    import_models: BoolProperty(name="Models (.fbx .obj .dae .gltf)", default=True,
+        description="Bring in the 3D models (FBX, OBJ, DAE, glTF)")
+    convert_materials: BoolProperty(name="Convert .mat to Blender materials", default=True,
+        description="Turn Unity materials (.mat) into Blender materials")
+    import_prefabs: BoolProperty(name="Offer prefab reconstruction after import", default=True,
+        description="After importing, offer to rebuild Unity prefabs (ready-made objects)")
+    import_scenes: BoolProperty(name="Scenes (.unity, can be huge)", default=False,
+        description="Also import Unity scenes (.unity). Can be very large")
+    import_animations: BoolProperty(name="Animations (.anim)", default=True,
+        description="Import Unity animation clips (.anim)")
+    export_audio: BoolProperty(name="Export audio", default=True,
+        description="Save the package's sound files to the export folder")
     export_other: BoolProperty(name="Export every other file as-is", default=True,
-                               description="Shaders, scripts, controllers, raw .mat/.prefab/.anim copies")
-    use_collections: BoolProperty(name="Organize into collections", default=True)
-    skip_existing: BoolProperty(name="Skip already imported assets", default=True)
+                               description="Save all other files (shaders, scripts...) to the export folder as they are")
+    use_collections: BoolProperty(name="Organize into collections", default=True,
+        description="Group imported objects into collections that match the Unity folders")
+    skip_existing: BoolProperty(name="Skip already imported assets", default=True,
+        description="Don't import assets that were already imported before")
     name_match_materials: BoolProperty(
         name="Match materials by name", default=True,
-        description="When a model has no explicit Unity material link, use the .mat with the same name")
-    choose_folders: BoolProperty(name="Choose folders before importing", default=False)
+        description="If a model has no material link, use the .mat with the same name")
+    choose_folders: BoolProperty(name="Choose folders before importing", default=False,
+        description="Pick which folders of the package to import before it starts")
     path_filter: StringProperty(
         name="Path filter", default="",
-        description="Only import files whose Unity path contains one of these words (separate with ;)")
+        description="Only import files whose path contains these words. Separate with ;")
 
-    automatic_bone_orientation: BoolProperty(name="Automatic bone orientation", default=True)
-    ignore_leaf_bones: BoolProperty(name="Ignore leaf bones", default=False)
-    fbx_use_anim: BoolProperty(name="Import FBX animation", default=True)
-    global_scale: FloatProperty(name="Scale", default=1.0, min=0.0001, max=1000.0)
+    automatic_bone_orientation: BoolProperty(name="Automatic bone orientation", default=True,
+        description="Rotate bones to match Blender's bone direction")
+    ignore_leaf_bones: BoolProperty(name="Ignore leaf bones", default=False,
+        description="Skip the tiny end bones that only mark where a bone ends")
+    fbx_use_anim: BoolProperty(name="Import FBX animation", default=True,
+        description="Also import animation stored inside FBX files")
+    global_scale: FloatProperty(name="Scale", default=1.0, min=0.0001, max=1000.0,
+        description="Make models bigger or smaller when imported (1.0 = original size)")
 
     # Categorized dropdown foldout states (Stage 1)
-    show_model_section: BoolProperty(name="Model", default=True)
-    show_materials_section: BoolProperty(name="Materials", default=False)
-    show_textures_section: BoolProperty(name="Textures & Extras", default=False)
+    show_model_section: BoolProperty(name="Model", default=True,
+        description="Show or hide this section")
+    show_materials_section: BoolProperty(name="Materials", default=False,
+        description="Show or hide this section")
+    show_textures_section: BoolProperty(name="Textures & Extras", default=False,
+        description="Show or hide this section")
 
     # Stage 2 dropdown states
-    show_material_thumbs: BoolProperty(name="Material Gallery", default=False)
-    show_texture_thumbs: BoolProperty(name="Texture Gallery", default=False)
-    show_lights_list: BoolProperty(name="Lights & Cameras List", default=False)
-    show_anims_list: BoolProperty(name="Animations List", default=False)
+    show_material_thumbs: BoolProperty(name="Material Gallery", default=False,
+        description="Show or hide this section")
+    show_texture_thumbs: BoolProperty(name="Texture Gallery", default=False,
+        description="Show or hide this section")
+    show_lights_list: BoolProperty(name="Lights & Cameras List", default=False,
+        description="Show or hide this section")
+    show_anims_list: BoolProperty(name="Animations List", default=False,
+        description="Show or hide this section")
 
 
 class UnitypackageAddonPreferences(bpy.types.AddonPreferences):
-    bl_idname = __package__
+    bl_idname = ADDON_PACKAGE
 
     export_dir: StringProperty(
         name="Export Folder",
-        description="Textures, audio, models and other files from the package are written here, "
-                    "keeping the original Unity folder structure",
+        description="Folder where textures, audio and other files are saved. Leave empty to use Documents/UPKGBlend",
         subtype='DIR_PATH',
         default="",
     ) # type: ignore
 
     drop_what_to_import_dialog: BoolProperty(
         name="Show 'What to import' dialog on drag & drop",
-        description="When off, dragging a .unitypackage into the viewport starts importing immediately. "
-                    "When on, categorized options and an asset picker dialog appear first",
+        description="Show a window to choose what to import when you drag a .unitypackage into the viewport",
         default=False,
     ) # type: ignore
 
     drop_asset_picker: BoolProperty(
         name="Show Scenes / Prefabs / Models picker step",
-        description="When enabled with the drag & drop dialog, opens a second tab view to pick specific "
-                    "Scenes, Prefabs, or Models before starting the import",
+        description="In that window, add a step to pick specific Scenes, Prefabs or Models",
         default=True,
     ) # type: ignore
 
     picker_load_thumbnails: BoolProperty(
         name="Load material & texture thumbnails in picker",
-        description="When enabled, loads preview thumbnails for materials and textures in the picker dropdowns. "
-                    "Disable for faster opening on large or low-end setups",
+        description="Show preview pictures of materials and textures. Turn off if the window opens slowly",
         default=True,
+    ) # type: ignore
+
+    picker_thumbnail_limit: IntProperty(
+        name="Maximum thumbnails to load",
+        description="Most previews to load. 0 means no limit",
+        default=100, min=0, max=2000,
     ) # type: ignore
 
     picker_detailed_stats: BoolProperty(
         name="Show detailed package counts in picker",
-        description="When enabled, displays extra breakdown counts (animations, audio) in the picker summary",
+        description="Show extra counts (animations, audio) in the summary",
         default=True,
+    ) # type: ignore
+
+    prefab_import_behavior: EnumProperty(
+        name="Prefab Import Behavior",
+        description="When to rebuild the prefabs found in the package",
+        items=(
+            ("ASK", "Ask after package import", "Show a window after the import so you can pick prefabs"),
+            ("AUTO", "Automatically load all prefabs", "Rebuild every supported prefab without asking"),
+            ("NEVER", "Never load prefabs automatically", "Keep the prefab files but do not rebuild them"),
+        ),
+        default="ASK",
+    ) # type: ignore
+
+    experimental_features: BoolProperty(
+        name="Enable experimental features",
+        description="Show unfinished tools in the panel. They may change or break",
+        default=False,
+    ) # type: ignore
+
+    max_extract_size_gb: FloatProperty(
+        name="Maximum extracted size (GiB)",
+        description="Blocks packages that unpack to more than this size. 0 turns the limit off",
+        default=8.0, min=0.0, max=1024.0,
     ) # type: ignore
 
     auto_link_materials: BoolProperty(
         name="Auto-link materials and textures",
-        description="After each model is imported, find its Unity materials and textures in the package "
-                    "(even outside the selected folders), repair texture paths so nothing is magenta, and "
-                    "write a report of anything that could not be found. Turn off to get the old behaviour",
+        description="Find each model's materials and textures automatically so nothing turns pink. Missing ones are listed in import_log.txt",
         default=True,
     ) # type: ignore
     cleanup_orphans: BoolProperty(
         name="Remove unused placeholder materials/images",
-        description="Delete the empty placeholder materials and missing-file images that the model importer "
-                    "creates once they have been replaced, and drop the .001 suffix from the real ones. "
-                    "Only data created by the import is ever removed",
+        description="Remove empty placeholder materials and images left over from the import. Only import data is removed",
         default=True,
     ) # type: ignore
 
     mat_search_parents: BoolProperty(
         name="Search parent folders for textures",
-        description="When importing a loose .mat, also look in the folders above it (up to the Unity Assets "
-                    "folder) for its textures. Turn off to only search the .mat's own folder",
+        description="When importing a single .mat, also look in the folders above it for textures",
         default=True,
     ) # type: ignore
     mat_search_limit: IntProperty(
         name="Max files to inspect",
-        description="Safety limit for the texture search of a loose .mat import (number of .meta files read). "
-                    "Lower it on slow disks",
+        description="Safety limit for the texture search. Lower it on slow disks",
         default=40000, min=1000, max=1000000,
     ) # type: ignore
 
     def draw(self, context):
         lay = self.layout
         lay.prop(self, "export_dir")
-        lay.label(text="No custom output directory, files will be sent to C:/Users/(pc)/unity_assets_exported instead!")
+        lay.label(text="Leave empty to save to Documents/UPKGBlend.", icon='INFO')
         box = lay.box()
         box.label(text="Drag & drop")
         box.prop(self, "drop_what_to_import_dialog")
@@ -345,9 +424,17 @@ class UnitypackageAddonPreferences(bpy.types.AddonPreferences):
         row2 = box.row()
         row2.enabled = self.drop_what_to_import_dialog and self.drop_asset_picker
         row2.prop(self, "picker_load_thumbnails")
+        row_thumb_limit = box.row()
+        row_thumb_limit.enabled = self.drop_what_to_import_dialog and self.drop_asset_picker and self.picker_load_thumbnails
+        row_thumb_limit.prop(self, "picker_thumbnail_limit")
         row3 = box.row()
         row3.enabled = self.drop_what_to_import_dialog and self.drop_asset_picker
         row3.prop(self, "picker_detailed_stats")
+        box = lay.box()
+        box.label(text="Prefab reconstruction", icon='OUTLINER_COLLECTION')
+        box.prop(self, "prefab_import_behavior")
+        box.label(text="\"Ask after import\" is best for large packages.", icon='INFO')
+
         box = lay.box()
         box.label(text="Materials and textures")
         box.prop(self, "auto_link_materials")
@@ -355,9 +442,19 @@ class UnitypackageAddonPreferences(bpy.types.AddonPreferences):
         row.enabled = self.auto_link_materials
         row.prop(self, "cleanup_orphans")
         box = lay.box()
-        box.label(text="(Experimental) Loose .mat import (select an object, drag a .mat into the viewport)")
-        box.prop(self, "mat_search_parents")
-        box.prop(self, "mat_search_limit")
+        box.label(text="Safety")
+        box.prop(self, "max_extract_size_gb")
+        box.label(text="Packages with more than 250,000 files are always blocked.", icon='INFO')
+
+        box = lay.box()
+        box.label(text="Danger Zone", icon='ERROR')
+        box.prop(self, "experimental_features", toggle=True, icon='EXPERIMENTAL')
+        if self.experimental_features:
+            exp = box.column(align=True)
+            exp.label(text="Experimental tools", icon='EXPERIMENTAL')
+            exp.label(text="Loose .mat import", icon='MATERIAL')
+            exp.prop(self, "mat_search_parents")
+            exp.prop(self, "mat_search_limit")
 
 
 # ============================================================ the job
@@ -373,6 +470,9 @@ class Job:
         self.gen = self._run()
         self.waiting = False
         self.request_dialog = False
+        self.request_prefab_dialog = False
+        self.pending_prefabs = []
+        self.pending_prefab_selection = set()
         self.cancelled = False
         self.flush = False
         self.groups = []
@@ -391,12 +491,23 @@ class Job:
         self.bad = set()
         self.problems = {}
         self.mat_ents = {}
+        self.mat_alias_ents = {}
         self.tex_by_name = {}
         self.tex_by_stem = {}
         self.file_ok = {}
         self.cur_mat = ""
         self.problem_total = 0
         self.fresh_mats, self.fresh_imgs = set(), set()
+        # Migrate older UPKGBlend materials even when Skip Existing is disabled.
+        # This is deliberately conservative and only removes recognizable legacy
+        # Geometry-shadow / Layer-Weight-rim networks.
+        for m in bpy.data.materials:
+            if "upkg_guid" in m:
+                try:
+                    build.cleanup_legacy_material_nodes(m)
+                except Exception as ex:
+                    print("[UPKGBlend] Material cleanup skipped for %s: %s" % (m.name, ex))
+
         if opts["skip_existing"]:
             for im in bpy.data.images:
                 if "upkg_guid" in im:
@@ -428,17 +539,16 @@ class Job:
 
     def _mirror(self, e):
         dest = package.safe_join(self.out_dir, e.unity_path)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        if not os.path.isfile(dest) or os.path.getsize(dest) != e.size:
-            shutil.copy2(e.asset, dest)
+        package.ensure_directory(os.path.dirname(dest))
+        package.copy_asset(e.asset, dest)
         return dest
 
     def _coll(self, e):
         sc = self._target_scene()
         base_coll = sc.collection if sc is not None else bpy.data.collections.new("UPKGBlend")
-        if not self.o["use_collections"]:
-            return base_coll
         root = self.root if getattr(self, "root", None) is not None else base_coll
+        if not self.o["use_collections"]:
+            return root
         leaf = posixpath.basename(e.dirname) or "Assets"
         c = self.colls.get(leaf)
         if c is None:
@@ -489,15 +599,23 @@ class Job:
         self.temp = tempfile.mkdtemp(prefix="unitypackage_")
         self.set(0.0, "Extracting")
         yield
-        for frac in package.extract_iter(fp, self.temp):
+        max_gb = float(o.get("max_extract_size_gb", 8.0))
+        max_bytes = int(max_gb * (1024**3)) if max_gb > 0 else 0
+        for frac in package.extract_iter(fp, self.temp, max_total_size=max_bytes):
             self.set(0.15 * frac, "Extracting %d%%" % int(frac * 100))
             yield
         entries = self.entries = package.scan(self.temp)
         if not entries:
-            self.log("%s: no assets found" % pkg_name)
-            return
-        if self.auto:
-            self._index_entries()
+            raise ValueError(
+                "%s: the archive was extracted, but no Unitypackage GUID folders "
+                "containing both 'asset' and 'pathname' were found. The file may "
+                "be an extra-compressed wrapper, a project/ZIP archive, or an "
+                "unsupported Unitypackage layout." % pkg_name
+            )
+        # Index material and texture paths for both automatic and manual
+        # name-matching modes. The index is also used to resolve FBX slot
+        # aliases such as "Body" -> "Base Body".
+        self._index_entries()
 
         pf = [p.strip().lower() for p in o["path_filter"].split(";") if p.strip()]
         self.selected_dirs = None
@@ -518,14 +636,14 @@ class Job:
 
         work = [("image", e, 1.0) for e in by_kind.get("image", [])]
         work += [("raw", e, 0.3) for e in by_kind.get("psd", [])]
+        if o.get("export_other", True):
+            work += [("raw_prefab", e, 0.2) for e in by_kind.get("prefab", [])]
         if o["export_audio"]:
             work += [("raw", e, 0.3) for e in by_kind.get("audio", [])]
         if o["convert_materials"]:
             work += [("material", e, 1.0) for e in by_kind.get("material", [])]
         if o["import_models"]:
             work += [("model", e, 2.0 + e.size / 1e6 * 3.0) for e in by_kind.get("model", [])]
-        if o["import_prefabs"]:
-            work += [("prefab", e, 1.5) for e in by_kind.get("prefab", [])]
         if o["import_scenes"]:
             work += [("prefab", e, 3.0) for e in by_kind.get("scene", [])]
         if o["import_animations"]:
@@ -538,8 +656,12 @@ class Job:
         total = sum(w for _, _, w in work) or 1.0
 
         sc = self._target_scene()
-        if o["use_collections"] and sc is not None:
+        if sc is not None:
             self.root = bpy.data.collections.new(pkg_name)
+            try:
+                self.root.color_tag = 'COLOR_02'  # Orange package collection
+            except (AttributeError, TypeError):
+                pass
             sc.collection.children.link(self.root)
         else:
             self.root = None
@@ -565,7 +687,53 @@ class Job:
 
         if self.cleanup:
             self._remove_orphans()
+
+        # Prefab reconstruction is intentionally deferred until the regular
+        # package import has completed. This avoids making the main import
+        # screen responsible for potentially expensive hierarchy building.
+        prefab_entries = by_kind.get("prefab", []) if o.get("import_prefabs", True) else []
+        behavior = o.get("prefab_import_behavior", "ASK")
+        if prefab_entries and behavior != "NEVER":
+            self.pending_prefabs = list(prefab_entries)
+            if behavior == "ASK":
+                self.pending_prefab_selection = {e.guid for e in prefab_entries}
+                self.waiting = True
+                self.request_prefab_dialog = True
+                self.set(0.98, "Main import complete - waiting for prefab selection")
+                yield
+                while self.waiting:
+                    yield
+                selected = set(self.pending_prefab_selection)
+            else:
+                selected = {e.guid for e in prefab_entries}
+
+            selected_entries = [e for e in prefab_entries if e.guid in selected]
+            total_prefabs = len(selected_entries) or 1
+            for index, e in enumerate(selected_entries):
+                if self.cancelled:
+                    return
+                self.set(0.99 + 0.01 * (index / total_prefabs),
+                         "Reconstructing prefab %d/%d: %s" % (index + 1, len(selected_entries), e.basename))
+                self.flush = True
+                yield
+                try:
+                    self._h_prefab(e)
+                    if self.status.get(e.guid) in (None, "ok"):
+                        self.status[e.guid] = "prefab reconstructed"
+                except Exception as ex:
+                    traceback.print_exc()
+                    self.stat["errors"] += 1
+                    self.status[e.guid] = "error"
+                    self.log("%s: prefab reconstruction failed: %s" % (e.unity_path, ex))
+                yield
+            self.pending_prefabs = []
+            self.pending_prefab_selection = set()
+
         self._write_reports(pkg_name, entries)
+
+    def _h_raw_prefab(self, e):
+        self._mirror(e)
+        self.stat["raw"] += 1
 
     def _h_raw(self, e):
         if e.kind == "psd":
@@ -669,13 +837,26 @@ class Job:
             build.remap_materials(new, name_map)
         if self.auto:
             self._auto_link(e, new)
+        elif o["name_match_materials"] and o["convert_materials"]:
+            self._name_match_materials(e, new)
         self.stat["models"] += 1
 
     def _h_prefab(self, e):
         data = ua.parse_prefab(e.asset)
         if data is None:
-            self.log("%s: binary-serialized, skipped" % e.unity_path)
-            self.status[e.guid] = "unsupported"
+            if self.o.get("export_other", True):
+                try:
+                    self._mirror(e)
+                    self.log("%s: binary-serialized prefab cannot be reconstructed; preserved in the export folder" % e.unity_path)
+                    self.status[e.guid] = "preserved raw (binary prefab; not reconstructed)"
+                    self.stat["raw"] += 1
+                except OSError as ex:
+                    self.log("%s: binary prefab could not be preserved (%s)" % (e.unity_path, ex))
+                    self.status[e.guid] = "error"
+                    self.stat["errors"] += 1
+            else:
+                self.log("%s: binary-serialized prefab cannot be reconstructed; enable 'Export every other file as-is' to preserve it" % e.unity_path)
+                self.status[e.guid] = "unsupported"
             return
         if not data["nodes"]:
             self.log("%s: prefab variant of %d other prefab(s) - nothing to rebuild" % (e.unity_path, len(data["variants"])))
@@ -687,9 +868,15 @@ class Job:
                     if mg:
                         self._material_for(mg)
         name = os.path.splitext(e.basename)[0]
-        coll = bpy.data.collections.new("Prefab " + name)
+        is_prefab = e.kind == "prefab"
+        coll = bpy.data.collections.new(("Prefab " if is_prefab else "Scene ") + name)
+        if is_prefab:
+            try:
+                coll.color_tag = 'COLOR_05'  # Blue prefab collection
+            except (AttributeError, TypeError):
+                pass
         sc = self._target_scene()
-        parent_coll = self.root if (self.o["use_collections"] and self.root is not None) else (sc.collection if sc else None)
+        parent_coll = self.root if self.root is not None else (sc.collection if sc else None)
         if parent_coll is not None:
             parent_coll.children.link(coll)
         build.build_prefab(name, data, self.model_objs, self.mats, coll, self.log)
@@ -704,17 +891,34 @@ class Job:
         self.stat["anims"] += 1
 
     def _index_entries(self):
-        self.mat_ents, self.tex_by_name, self.tex_by_stem = {}, {}, {}
+        self.mat_ents, self.mat_alias_ents = {}, {}
+        self.tex_by_name, self.tex_by_stem, self.tex_by_normalized_stem = {}, {}, {}
         self.bad.clear()
         self.problems = {}
         for e in self.entries.values():
             if e.kind == "material":
                 key = build.norm_name(posixpath.splitext(e.basename)[0])
                 self.mat_ents.setdefault(key, []).append(e)
+                # Unity avatar packages commonly name FBX slots "Body",
+                # "Head", "Eyes", etc., while the corresponding .mat files
+                # are named "Base Body", "Base Head", "Base Eyes". Treat
+                # that prefix (and an optional SFW suffix) as a conservative
+                # alias; do not weaken exact-name matching.
+                alias = key
+                if alias.startswith("base"):
+                    alias = alias[4:]
+                if alias.endswith("sfw"):
+                    alias = alias[:-3]
+                if alias and alias != key:
+                    self.mat_alias_ents.setdefault(alias, []).append(e)
             elif e.kind in ("image", "psd"):
                 low = e.basename.lower()
                 self.tex_by_name.setdefault(low, []).append(e)
-                self.tex_by_stem.setdefault(posixpath.splitext(low)[0], []).append(e)
+                stem = posixpath.splitext(low)[0]
+                self.tex_by_stem.setdefault(stem, []).append(e)
+                normalized = package.normalized_texture_stem(e.basename)
+                if normalized:
+                    self.tex_by_normalized_stem.setdefault(normalized, []).append(e)
         for table in (self.mat_ents, self.tex_by_name, self.tex_by_stem):
             for lst in table.values():
                 lst.sort(key=lambda en: en.unity_path)
@@ -825,7 +1029,7 @@ class Job:
                 if old is None or "upkg_guid" in old:
                     continue
                 if old.name not in resolved:
-                    resolved[old.name] = self._match_material(old, ref)
+                    resolved[old.name] = self._match_material(old, ref, e.basename)
                     if resolved[old.name] is None:
                         self.cur_mat = old.name
                         self._repair_textures(old, ref)
@@ -833,6 +1037,28 @@ class Job:
                 if new is not None:
                     slot.material = new
                     replaced.append(old)
+        self._remove_replaced_materials(replaced)
+
+    def _name_match_materials(self, e, new_objs):
+        """Apply conservative .mat name aliases when automatic texture repair is off."""
+        resolved, replaced = {}, []
+        for ob in new_objs:
+            if ob.type != 'MESH':
+                continue
+            for slot in ob.material_slots:
+                old = slot.material
+                if old is None or "upkg_guid" in old:
+                    continue
+                if old.name not in resolved:
+                    resolved[old.name] = self._match_material(old, e.dirname, e.basename)
+                new = resolved[old.name]
+                if new is not None:
+                    slot.material = new
+                    replaced.append(old)
+        self._remove_replaced_materials(replaced)
+
+    @staticmethod
+    def _remove_replaced_materials(replaced):
         for old in replaced:
             try:
                 if old.users == 0:
@@ -840,13 +1066,32 @@ class Job:
             except ReferenceError:
                 pass
 
-    def _match_material(self, mat, ref_dir):
+    def _match_material(self, mat, ref_dir, model_name=""):
         if not (self.o["convert_materials"] and self.o["name_match_materials"]):
             return None
-        ents = self.mat_ents.get(build.norm_name(mat.name))
+        key = build.norm_name(mat.name)
+        ents = self.mat_ents.get(key)
+        used_alias = not bool(ents)
+        if not ents:
+            ents = self.mat_alias_ents.get(key)
         if not ents:
             return None
-        return self._material_for(self._closest(ents, ref_dir).guid)
+
+        # If a base material has both regular and SFW variants, choose the
+        # variant corresponding to the FBX being imported. Keep exact matches
+        # preferred above; this preference applies only to alias candidates.
+        if len(ents) > 1 and key not in self.mat_ents:
+            is_sfw_model = "sfw" in (model_name or "").lower()
+            sfw = [en for en in ents if "sfw" in en.basename.lower()]
+            regular = [en for en in ents if "sfw" not in en.basename.lower()]
+            preferred = sfw if is_sfw_model else regular
+            if preferred:
+                ents = preferred
+        chosen = self._closest(ents, ref_dir)
+        if used_alias:
+            self.log("Material name alias: FBX '%s' -> Unity '%s' (%s)" %
+                     (mat.name, posixpath.splitext(chosen.basename)[0], chosen.unity_path))
+        return self._material_for(chosen.guid)
 
     def _repair_textures(self, mat, ref_dir):
         nt = mat.node_tree if mat.use_nodes else None
@@ -878,12 +1123,42 @@ class Job:
 
     def _pick_texture(self, base, ref_dir):
         stem = posixpath.splitext(base)[0]
+        # Preserve the original exact-name behavior as the first and strongest
+        # match. Normalized matching is only a fallback for spaces, underscores,
+        # hyphens and punctuation differences in Unity/FBX texture references.
         for table, key in ((self.tex_by_name, base), (self.tex_by_stem, stem)):
             readable = [c for c in table.get(key, ()) if c.kind == "image"]
             if readable:
                 return self._closest(readable, ref_dir)
         lst = self.tex_by_name.get(base) or self.tex_by_stem.get(stem)
-        return self._closest(lst, ref_dir) if lst else None
+        if lst:
+            return self._closest(lst, ref_dir)
+
+        normalized = package.normalized_texture_stem(base)
+        candidates = self.tex_by_normalized_stem.get(normalized, []) if normalized else []
+        readable = [c for c in candidates if c.kind == "image"]
+        candidates = readable or candidates
+        if not candidates:
+            return None
+        if len(candidates) == 1:
+            return candidates[0]
+
+        # For normalized-only matches, do not guess if two candidates are
+        # equally close to the material's folder. This avoids cross-linking
+        # similarly named outfit textures.
+        ref = ref_dir.split("/") if ref_dir else []
+        def score(en):
+            parts = en.dirname.split("/") if en.dirname else []
+            common = 0
+            for a, b in zip(ref, parts):
+                if a != b:
+                    break
+                common += 1
+            return (common, -len(parts))
+        ranked = sorted(((score(c), c) for c in candidates), key=lambda item: item[0], reverse=True)
+        if len(ranked) > 1 and ranked[0][0] == ranked[1][0]:
+            return None
+        return ranked[0][1]
 
     def _remove_orphans(self):
         for m in list(bpy.data.materials):
@@ -949,6 +1224,9 @@ class Job:
         _status_text(msg)
 
 
+_CLEAR_TIMER = None
+
+
 def _status_text(msg):
     try:
         for win in bpy.context.window_manager.windows:
@@ -958,6 +1236,10 @@ def _status_text(msg):
             for win in bpy.context.window_manager.windows:
                 win.workspace.status_text_set(None)
             return None
+        global _CLEAR_TIMER
+        if _CLEAR_TIMER is not None and bpy.app.timers.is_registered(_CLEAR_TIMER):
+            bpy.app.timers.unregister(_CLEAR_TIMER)
+        _CLEAR_TIMER = clear
         bpy.app.timers.register(clear, first_interval=10.0)
     except Exception:
         pass
@@ -985,6 +1267,10 @@ def _tick():
             if job.request_dialog:
                 job.request_dialog = False
                 _open_dialog()
+                break
+            if job.request_prefab_dialog:
+                job.request_prefab_dialog = False
+                _open_prefab_dialog()
                 break
             if job.flush:
                 job.flush = False
@@ -1020,6 +1306,78 @@ def _open_dialog():
             _JOB.waiting = False
 
 
+def _open_prefab_dialog():
+    try:
+        wm = bpy.context.window_manager
+        with bpy.context.temp_override(window=wm.windows[0]):
+            bpy.ops.upkg.prefabs_found('INVOKE_DEFAULT')
+    except Exception:
+        traceback.print_exc()
+        if _JOB:
+            _JOB.pending_prefab_selection = set()
+            _JOB.waiting = False
+
+
+# ============================================================ post-import prefab picker
+class UPKG_PrefabChoice(bpy.types.PropertyGroup):
+    guid: StringProperty()
+    name: StringProperty()
+    path: StringProperty()
+    selected: BoolProperty(default=True)
+
+
+class UPKG_UL_prefab_list(bpy.types.UIList):
+    bl_idname = "UPKG_UL_prefab_list"
+
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        row = layout.row(align=True)
+        row.prop(item, "selected", text="")
+        col = row.column(align=True)
+        col.label(text=item.name, icon='OUTLINER_COLLECTION')
+        col.label(text=item.path, icon='FILE_FOLDER')
+
+
+class UPKG_OT_prefabs_found(bpy.types.Operator):
+    bl_idname = "upkg.prefabs_found"
+    bl_label = "Prefabs Found"
+    bl_description = "Choose which prefabs to rebuild"
+
+    items: CollectionProperty(type=UPKG_PrefabChoice)
+    active_index: IntProperty(default=0)
+
+    def invoke(self, context, event):
+        if _JOB is None or not _JOB.pending_prefabs:
+            return {'CANCELLED'}
+        self.items.clear()
+        for entry in _JOB.pending_prefabs:
+            item = self.items.add()
+            item.guid = entry.guid
+            item.name = os.path.splitext(entry.basename)[0]
+            item.path = entry.unity_path
+            item.selected = True
+        self.active_index = 0
+        return context.window_manager.invoke_props_dialog(self, width=620)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text="The main package import is complete.", icon='CHECKMARK')
+        layout.label(text="Select prefab hierarchies to reconstruct. Large prefabs may take additional time.", icon='INFO')
+        layout.label(text="%d prefabs detected" % len(self.items), icon='OUTLINER_COLLECTION')
+        layout.template_list("UPKG_UL_prefab_list", "prefab_found", self, "items", self, "active_index", rows=7)
+
+    def execute(self, context):
+        if _JOB is not None:
+            _JOB.pending_prefab_selection = {item.guid for item in self.items if item.selected}
+            _JOB.waiting = False
+        return {'FINISHED'}
+
+    def cancel(self, context):
+        # Closing the dialog means skip reconstruction, not cancel the package import.
+        if _JOB is not None:
+            _JOB.pending_prefab_selection = set()
+            _JOB.waiting = False
+
+
 # ============================================================ folder picker
 class UPKG_FolderItem(bpy.types.PropertyGroup):
     path: StringProperty()
@@ -1040,7 +1398,7 @@ class UPKG_OT_select_contents(bpy.types.Operator):
         for path, count in _JOB.groups:
             it = self.items.add()
             it.path, it.count, it.selected = path or "(package root)", count, True
-        return context.window_manager.invoke_props_dialog(self, width=560)
+        return context.window_manager.invoke_props_dialog(self, width=700)
 
     def draw(self, context):
         col = self.layout.column(align=True)
@@ -1075,7 +1433,20 @@ class UPKG_GalleryChoice(bpy.types.PropertyGroup):
     name: StringProperty()
     path: StringProperty()
     icon_id: IntProperty(default=0)
-    selected: BoolProperty(default=False)
+    kind: StringProperty()
+    selected: BoolProperty(default=False, update=_on_gallery_choice_selected)
+
+
+class UPKG_AnimationChoice(bpy.types.PropertyGroup):
+    name: StringProperty()
+
+
+class UPKG_UL_animation_list(bpy.types.UIList):
+    bl_idname = "UPKG_UL_animation_list"
+
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        row = layout.row(align=True)
+        row.label(text=item.name, icon='ACTION')
 
 
 class UPKG_OT_asset_picker_bulk(bpy.types.Operator):
@@ -1086,39 +1457,10 @@ class UPKG_OT_asset_picker_bulk(bpy.types.Operator):
     select_all: BoolProperty(default=True)
 
     def execute(self, context):
-        op = getattr(context, "active_operator", None)
-        if op is not None and hasattr(op, "assets"):
-            cur_tab = getattr(op, "tab", "SCENES")
-            for item in op.assets:
-                if item.kind == cur_tab:
-                    item.selected = self.select_all
-        return {'FINISHED'}
-
-
-class UPKG_OT_gallery_toggle_active(bpy.types.Operator):
-    bl_idname = "upkg.gallery_toggle_active"
-    bl_label = "Toggle Selected"
-    bl_options = {'INTERNAL'}
-
-    mode: StringProperty(default="MAT")
-
-    def execute(self, context):
-        op = getattr(context, "active_operator", None)
-        if op is None:
-            return {'CANCELLED'}
-        if self.mode == "MAT":
-            _PICKER_STATE["mat_picker_touched"] = True
-            guid = getattr(op, "mat_gallery", "")
-            for it in op.materials:
-                if it.guid == guid:
-                    it.selected = not it.selected
-                    break
-        else:
-            guid = getattr(op, "tex_gallery", "")
-            for it in op.textures:
-                if it.guid == guid:
-                    it.selected = not it.selected
-                    break
+        cur_tab = _PICKER_STATE.get("active_asset_tab", "SCENES")
+        for item in _PICKER_STATE.get("picker_asset_items", []):
+            if item.kind == cur_tab:
+                item.selected = self.select_all
         return {'FINISHED'}
 
 
@@ -1139,6 +1481,8 @@ class UPKG_OT_drop_asset_picker(bpy.types.Operator):
     assets: CollectionProperty(type=UPKG_AssetChoice)
     materials: CollectionProperty(type=UPKG_GalleryChoice)
     textures: CollectionProperty(type=UPKG_GalleryChoice)
+    animations: CollectionProperty(type=UPKG_AnimationChoice)
+    anim_index: IntProperty(default=0)
     mat_gallery: EnumProperty(
         name="Material Gallery",
         items=_mat_enum_items,
@@ -1147,6 +1491,7 @@ class UPKG_OT_drop_asset_picker(bpy.types.Operator):
     tex_gallery: EnumProperty(
         name="Texture Gallery",
         items=_tex_enum_items,
+        update=_on_tex_gallery_select,
     )
 
     def invoke(self, context, event):
@@ -1154,6 +1499,14 @@ class UPKG_OT_drop_asset_picker(bpy.types.Operator):
         self.assets.clear()
         self.materials.clear()
         self.textures.clear()
+        self.animations.clear()
+        _PICKER_STATE["picker_asset_items"] = []
+        _PICKER_STATE["picker_material_items"] = []
+        _PICKER_STATE["picker_texture_items"] = []
+        _PICKER_STATE["selected_mat_guids"] = set()
+        _PICKER_STATE["selected_tex_guids"] = set()
+        _PICKER_STATE["active_mat_guid"] = ""
+        _PICKER_STATE["active_tex_guid"] = ""
         chosen_default = None
         for kind_key, kind_tag, prop_name in (
             ("scenes", "SCENES", "import_scenes"),
@@ -1171,44 +1524,58 @@ class UPKG_OT_drop_asset_picker(bpy.types.Operator):
                 it.path = path
                 it.meta_info = info
                 it.selected = is_on
+                _PICKER_STATE["picker_asset_items"].append(it)
+        _PICKER_STATE["active_asset_tab"] = self.tab
         for guid, mname, mpath, icon_id in _PICKER_STATE.get("materials", []):
             mit = self.materials.add()
             mit.guid = guid
             mit.name = mname
             mit.path = mpath
             mit.icon_id = icon_id
+            mit.kind = "mat"
             mit.selected = False
+            _PICKER_STATE["picker_material_items"].append(mit)
         for guid, tname, tpath, icon_id in _PICKER_STATE.get("textures", []):
             tit = self.textures.add()
             tit.guid = guid
             tit.name = tname
             tit.path = tpath
             tit.icon_id = icon_id
+            tit.kind = "tex"
             tit.selected = False
+            _PICKER_STATE["picker_texture_items"].append(tit)
+        for aname in _PICKER_STATE.get("anims", []):
+            anim = self.animations.add()
+            anim.name = aname
+        self.anim_index = 0
         self.tab = chosen_default or 'SCENES'
-        return context.window_manager.invoke_props_dialog(self, width=560)
+        return context.window_manager.invoke_props_dialog(self, width=700)
 
     def _draw_gallery(self, layout, prefs, items, gallery_prop, mode):
         box = layout.box()
         if not items:
             box.label(text="No items found in package")
             return
-        grid = box.grid_flow(row_major=True, columns=3, even_columns=True, even_rows=False, align=True)
+
+        # One material per row keeps previews and labels aligned regardless of
+        # whether a thumbnail exists. Empty previews reserve the same width.
+        rows = box.column(align=True)
         for it in items:
-            row = grid.row(align=True)
+            row = rows.row(align=True)
+            split = row.split(factor=0.16, align=True)
+            preview = split.row(align=True)
             if prefs.picker_load_thumbnails and it.icon_id:
-                row.label(text="", icon_value=it.icon_id)
+                preview.template_icon(icon_value=it.icon_id, scale=2.5)
             else:
-                row.label(text="", icon='MATERIAL' if mode == "MAT" else 'TEXTURE')
-            row.prop(it, "selected", text=it.name)
-        ctrl = box.row(align=True)
-        ctrl.prop(self, gallery_prop, text="")
-        op_tog = ctrl.operator("upkg.gallery_toggle_active", text="Toggle Picked")
-        op_tog.mode = mode
+                preview.label(text="", icon='MATERIAL' if mode == "MAT" else 'TEXTURE')
+            split.prop(it, "selected", text=it.name)
 
     def draw(self, context):
         lay = self.layout
-        prefs = context.preferences.addons[__package__].preferences
+        prefs = get_preferences(context)
+        if prefs is None:
+            lay.label(text="UPKGBlend preferences are initializing...", icon="INFO")
+            return
         defs = context.window_manager.upkg_import_defaults
         lay.label(text=_PICKER_STATE.get("package_name", ""), icon='FILE_ARCHIVE')
 
@@ -1220,6 +1587,7 @@ class UPKG_OT_drop_asset_picker(bpy.types.Operator):
         ):
             row.prop_enum(self, "tab", tag, text=label, icon=icon)
 
+        _PICKER_STATE["active_asset_tab"] = self.tab
         box = lay.box()
         matching = [it for it in self.assets if it.kind == self.tab]
         if not matching:
@@ -1300,12 +1668,16 @@ class UPKG_OT_drop_asset_picker(bpy.types.Operator):
         anim_row.label(text="Animations: %d" % _PICKER_STATE.get("anim_count", 0), icon='ACTION')
         if defs.show_anims_list:
             abox = lay.box()
-            anames = _PICKER_STATE.get("anims", [])
-            if not anames:
+            if not self.animations:
                 abox.label(text="No animations found")
             else:
-                for aname in anames:
-                    abox.label(text=aname)
+                # A bounded UIList keeps long clip lists from stretching the
+                # What to Import dialog across the screen.
+                abox.template_list(
+                    "UPKG_UL_animation_list", "upkg_animation_names",
+                    self, "animations", self, "anim_index",
+                    rows=4, maxrows=4, type='DEFAULT',
+                )
 
         if prefs.picker_detailed_stats:
             extra_row = lay.row()
@@ -1360,24 +1732,37 @@ class UPKG_OT_drop_what_to_import(bpy.types.Operator):
     bl_label = "What to Import"
     bl_options = {'INTERNAL'}
 
-    global_scale: FloatProperty(name="Scale", default=1.0, min=0.0001, max=1000.0)
+    global_scale: FloatProperty(name="Scale", default=1.0, min=0.0001, max=1000.0,
+        description="Make models bigger or smaller when imported (1.0 = original size)")
 
-    import_models: BoolProperty(name="Models (.fbx .obj .dae .gltf)", default=True)
-    import_prefabs: BoolProperty(name="Prefabs (hierarchy, best effort)", default=True)
-    import_scenes: BoolProperty(name="Scenes (.unity, can be huge)", default=False)
-    import_animations: BoolProperty(name="Animations (.anim)", default=True)
-    automatic_bone_orientation: BoolProperty(name="Automatic bone orientation", default=True)
-    ignore_leaf_bones: BoolProperty(name="Ignore leaf bones", default=False)
-    fbx_use_anim: BoolProperty(name="Import FBX animation", default=True)
+    import_models: BoolProperty(name="Models (.fbx .obj .dae .gltf)", default=True,
+        description="Bring in the 3D models (FBX, OBJ, DAE, glTF)")
+    import_prefabs: BoolProperty(name="Offer prefab reconstruction after import", default=True,
+        description="After importing, offer to rebuild Unity prefabs (ready-made objects)")
+    import_scenes: BoolProperty(name="Scenes (.unity, can be huge)", default=False,
+        description="Also import Unity scenes (.unity). Can be very large")
+    import_animations: BoolProperty(name="Animations (.anim)", default=True,
+        description="Import Unity animation clips (.anim)")
+    automatic_bone_orientation: BoolProperty(name="Automatic bone orientation", default=True,
+        description="Rotate bones to match Blender's bone direction")
+    ignore_leaf_bones: BoolProperty(name="Ignore leaf bones", default=False,
+        description="Skip the tiny end bones that only mark where a bone ends")
+    fbx_use_anim: BoolProperty(name="Import FBX animation", default=True,
+        description="Also import animation stored inside FBX files")
 
-    convert_materials: BoolProperty(name="Convert .mat to Blender materials", default=True)
-    name_match_materials: BoolProperty(name="Match materials by name", default=True)
+    convert_materials: BoolProperty(name="Convert .mat to Blender materials", default=True,
+        description="Turn Unity materials (.mat) into Blender materials")
+    name_match_materials: BoolProperty(name="Match materials by name", default=True,
+        description="If a model has no material link, use the .mat with the same name")
 
-    export_audio: BoolProperty(name="Export audio", default=True)
+    export_audio: BoolProperty(name="Export audio", default=True,
+        description="Save the package's sound files to the export folder")
     export_other: BoolProperty(name="Export every other file as-is", default=True,
-                               description="Shaders, scripts, controllers, raw .mat/.prefab/.anim copies")
-    use_collections: BoolProperty(name="Organize into collections", default=True)
-    skip_existing: BoolProperty(name="Skip already imported assets", default=True)
+                               description="Save all other files (shaders, scripts...) to the export folder as they are")
+    use_collections: BoolProperty(name="Organize into collections", default=True,
+        description="Group imported objects into collections that match the Unity folders")
+    skip_existing: BoolProperty(name="Skip already imported assets", default=True,
+        description="Don't import assets that were already imported before")
 
     def invoke(self, context, event):
         global _PENDING_DROP
@@ -1451,10 +1836,17 @@ class UPKG_OT_drop_what_to_import(bpy.types.Operator):
                 setattr(defs, n, val)
                 chosen_opts[n] = val
 
-        prefs = context.preferences.addons[__package__].preferences
+        prefs = get_preferences(context)
+        if prefs is None:
+            self.report({'ERROR'}, "UPKGBlend preferences are not ready. Please retry in a moment.")
+            return {'CANCELLED'}
         if prefs.drop_asset_picker:
             try:
-                _PICKER_STATE = _preview_package(paths[0], load_thumbnails=prefs.picker_load_thumbnails)
+                _PICKER_STATE = _preview_package(
+                    paths[0], load_thumbnails=prefs.picker_load_thumbnails,
+                    max_extract_size_gb=prefs.max_extract_size_gb,
+                    thumbnail_limit=prefs.picker_thumbnail_limit,
+                )
                 _PICKER_STATE["confirmed"] = False
                 _PICKER_STATE["cancelled"] = False
                 bpy.ops.upkg.drop_asset_picker('INVOKE_DEFAULT')
@@ -1476,7 +1868,7 @@ class UPKG_OT_drop_what_to_import(bpy.types.Operator):
 class UNITYPACKAGE_OT_import_safe_fbx_bone_orient(bpy.types.Operator, ImportHelper):
     bl_idname = "import_scene.unitypackage_safe_fbx_bone_orient"
     bl_label = "Unitypackage To Blender"
-    bl_description = "Import a unitypackage file (models, materials, textures, prefabs, animations)"
+    bl_description = "Import a .unitypackage file into Blender"
     filename_ext = ".unitypackage"
     filter_glob: StringProperty(default="*.unitypackage", options={'HIDDEN'})
 
@@ -1484,28 +1876,41 @@ class UNITYPACKAGE_OT_import_safe_fbx_bone_orient(bpy.types.Operator, ImportHelp
     files: CollectionProperty(type=bpy.types.OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'})
     directory: StringProperty(subtype='DIR_PATH', options={'HIDDEN', 'SKIP_SAVE'})
 
-    import_models: BoolProperty(name="Models (.fbx .obj .dae .gltf)", default=True)
-    convert_materials: BoolProperty(name="Convert .mat to Blender materials", default=True)
-    import_prefabs: BoolProperty(name="Prefabs (hierarchy, best effort)", default=True)
-    import_scenes: BoolProperty(name="Scenes (.unity, can be huge)", default=False)
-    import_animations: BoolProperty(name="Animations (.anim)", default=True)
-    export_audio: BoolProperty(name="Export audio", default=True)
+    import_models: BoolProperty(name="Models (.fbx .obj .dae .gltf)", default=True,
+        description="Bring in the 3D models (FBX, OBJ, DAE, glTF)")
+    convert_materials: BoolProperty(name="Convert .mat to Blender materials", default=True,
+        description="Turn Unity materials (.mat) into Blender materials")
+    import_prefabs: BoolProperty(name="Offer prefab reconstruction after import", default=True,
+        description="After importing, offer to rebuild Unity prefabs (ready-made objects)")
+    import_scenes: BoolProperty(name="Scenes (.unity, can be huge)", default=False,
+        description="Also import Unity scenes (.unity). Can be very large")
+    import_animations: BoolProperty(name="Animations (.anim)", default=True,
+        description="Import Unity animation clips (.anim)")
+    export_audio: BoolProperty(name="Export audio", default=True,
+        description="Save the package's sound files to the export folder")
     export_other: BoolProperty(name="Export every other file as-is", default=True,
-                               description="Shaders, scripts, controllers, raw .mat/.prefab/.anim copies")
-    use_collections: BoolProperty(name="Organize into collections", default=True)
-    skip_existing: BoolProperty(name="Skip already imported assets", default=True)
+                               description="Save all other files (shaders, scripts...) to the export folder as they are")
+    use_collections: BoolProperty(name="Organize into collections", default=True,
+        description="Group imported objects into collections that match the Unity folders")
+    skip_existing: BoolProperty(name="Skip already imported assets", default=True,
+        description="Don't import assets that were already imported before")
     name_match_materials: BoolProperty(
         name="Match materials by name", default=True,
-        description="When a model has no explicit Unity material link, use the .mat with the same name")
-    choose_folders: BoolProperty(name="Choose folders before importing", default=False)
+        description="If a model has no material link, use the .mat with the same name")
+    choose_folders: BoolProperty(name="Choose folders before importing", default=False,
+        description="Pick which folders of the package to import before it starts")
     path_filter: StringProperty(
         name="Path filter", default="",
-        description="Only import files whose Unity path contains one of these words (separate with ;)")
+        description="Only import files whose path contains these words. Separate with ;")
 
-    automatic_bone_orientation: BoolProperty(name="Automatic bone orientation", default=True)
-    ignore_leaf_bones: BoolProperty(name="Ignore leaf bones", default=False)
-    fbx_use_anim: BoolProperty(name="Import FBX animation", default=True)
-    global_scale: FloatProperty(name="Scale", default=1.0, min=0.0001, max=1000.0)
+    automatic_bone_orientation: BoolProperty(name="Automatic bone orientation", default=True,
+        description="Rotate bones to match Blender's bone direction")
+    ignore_leaf_bones: BoolProperty(name="Ignore leaf bones", default=False,
+        description="Skip the tiny end bones that only mark where a bone ends")
+    fbx_use_anim: BoolProperty(name="Import FBX animation", default=True,
+        description="Also import animation stored inside FBX files")
+    global_scale: FloatProperty(name="Scale", default=1.0, min=0.0001, max=1000.0,
+        description="Make models bigger or smaller when imported (1.0 = original size)")
 
     def draw(self, context):
         lay = self.layout
@@ -1560,7 +1965,10 @@ class UNITYPACKAGE_OT_import_safe_fbx_bone_orient(bpy.types.Operator, ImportHelp
         if not paths:
             self.report({'ERROR'}, "No .unitypackage file selected")
             return {'CANCELLED'}
-        prefs = context.preferences.addons[__package__].preferences
+        prefs = get_preferences(context)
+        if prefs is None:
+            self.report({'ERROR'}, "UPKGBlend preferences are not ready. Please retry in a moment.")
+            return {'CANCELLED'}
         opts = {n: getattr(self, n) for n in OPT_NAMES}
         defs = context.window_manager.upkg_import_defaults
         for n in OPT_NAMES:
@@ -1577,9 +1985,13 @@ class UNITYPACKAGE_OT_import_safe_fbx_bone_orient(bpy.types.Operator, ImportHelp
 class UPKG_OT_open_export_folder(bpy.types.Operator):
     bl_idname = "upkg.open_export_folder"
     bl_label = "Open Export Folder"
+    bl_description = "Open the folder where exported files are saved"
 
     def execute(self, context):
-        prefs = context.preferences.addons[__package__].preferences
+        prefs = get_preferences(context)
+        if prefs is None:
+            self.report({'ERROR'}, "UPKGBlend preferences are not ready. Please retry in a moment.")
+            return {'CANCELLED'}
         root = _export_root_from_prefs(prefs)
         os.makedirs(root, exist_ok=True)
         bpy.ops.wm.path_open(filepath=root)
@@ -1603,13 +2015,17 @@ def menu_func_import(self, context):
 
 classes = (
     UPKG_ImportDefaults,
+    UPKG_PrefabChoice,
+    UPKG_UL_prefab_list,
+    UPKG_OT_prefabs_found,
     UnitypackageAddonPreferences,
     UPKG_FolderItem,
     UPKG_OT_select_contents,
     UPKG_AssetChoice,
     UPKG_GalleryChoice,
+    UPKG_AnimationChoice,
+    UPKG_UL_animation_list,
     UPKG_OT_asset_picker_bulk,
-    UPKG_OT_gallery_toggle_active,
     UPKG_OT_drop_asset_picker,
     UPKG_OT_drop_what_to_import,
     UNITYPACKAGE_OT_import_safe_fbx_bone_orient,
@@ -1628,6 +2044,9 @@ def register():
 def unregister():
     global _JOB, _PENDING_DROP, _PREVIEW_COLLECTION
     _PENDING_DROP = None
+    for fn in (_tick, _CLEAR_TIMER):
+        if fn is not None and bpy.app.timers.is_registered(fn):
+            bpy.app.timers.unregister(fn)
     _reset_preview_cache()
     if _PREVIEW_COLLECTION is not None:
         try:

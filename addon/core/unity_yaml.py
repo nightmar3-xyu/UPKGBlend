@@ -1,7 +1,7 @@
-#2026 UKPGBlend - ADDON DEVELOPED BY XYLON THE PROTOGEN - OFFICIAL V 1.3.55
+# SPDX-License-Identifier: GPL-3.0-or-later
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.62
 
 # UPKGBlend - minimal reader for Unity's text-serialized YAML (.mat .prefab .anim .meta ...)
-# Pure python (no bpy, no PyYAML) so it can be tested outside Blender.
 
 import re
 

@@ -1,4 +1,5 @@
-#2026 UKPGBlend - ADDON DEVELOPED BY XYLON THE PROTOGEN - OFFICIAL V 1.3.55
+# SPDX-License-Identifier: GPL-3.0-or-later
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.62
 # UPKGBlend - status bar progress ("Importing") with a cancel button.
 # Draws a progress bar in Blender's bottom status bar, the same place the render job bar appears.
 # Requires UILayout.progress (Blender 4.0+).

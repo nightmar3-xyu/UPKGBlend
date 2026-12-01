@@ -1,5 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # UPKGBlend - builds Blender data (materials, hierarchy, lights, cameras, actions) from parsed Unity data.
-#2026 UKPGBlend - ADDON DEVELOPED BY XYLON THE PROTOGEN - OFFICIAL V 1.3.55
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.62
 
 import re
 import bpy
@@ -34,6 +35,97 @@ def _bsdf_input(bsdf, *names):
         if inp is not None:
             return inp
     return None
+
+
+def _upstream_nodes(socket, seen=None):
+    """Return nodes feeding a socket, walking upstream without revisiting nodes."""
+    if seen is None:
+        seen = set()
+    for link in list(getattr(socket, "links", ())):
+        node = link.from_node
+        if node in seen:
+            continue
+        seen.add(node)
+        for inp in node.inputs:
+            _upstream_nodes(inp, seen)
+    return seen
+
+
+def cleanup_legacy_material_nodes(mat):
+    """Migrate older UPKGBlend shader graphs that generated false shadow/rim glow.
+
+    Only touches recognizable legacy networks. Ordinary user-authored nodes and
+    valid emissive materials without the legacy Layer Weight network are kept.
+    """
+    if mat is None or not mat.use_nodes or mat.node_tree is None:
+        return False
+    nt = mat.node_tree
+    nodes, links = nt.nodes, nt.links
+    bsdf = next((n for n in nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf is None:
+        return False
+
+    changed = False
+    base_socket = bsdf.inputs.get("Base Color")
+    if base_socket is not None and base_socket.is_linked:
+        source_nodes = _upstream_nodes(base_socket)
+        has_legacy_shadow = any(
+            n.type in {'NEW_GEOMETRY', 'VALTORGB'}
+            or n.name == "UPKG_ShadowMix"
+            for n in source_nodes
+        )
+        if has_legacy_shadow:
+            image_nodes = [n for n in source_nodes if n.type == 'TEX_IMAGE' and n.image]
+            if image_nodes:
+                # The original albedo texture is the safest fallback; the old
+                # Geometry/Dot/Ramp mix was a preview-only lighting approximation.
+                image_node = min(image_nodes, key=lambda n: (n.location.x, -n.location.y))
+                color_out = image_node.outputs.get("Color")
+                if color_out is not None:
+                    for lk in list(base_socket.links):
+                        links.remove(lk)
+                    links.new(color_out, base_socket)
+                    changed = True
+            for node in list(source_nodes):
+                if node.type in {'NEW_GEOMETRY', 'VALTORGB', 'VECT_MATH', 'MIX', 'MIX_RGB'} or node.name == "UPKG_ShadowMix":
+                    if node.name not in {"Principled BSDF", "Material Output"}:
+                        nodes.remove(node)
+                        changed = True
+
+    # Legacy rim networks used Layer Weight -> Add -> Emission and forced
+    # Emission Strength to 1. They caused a permanent edge glow even when their
+    # inputs were empty. Remove only when that recognizable network is present.
+    emission = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
+    strength = bsdf.inputs.get("Emission Strength")
+    if emission is not None and emission.is_linked:
+        emission_nodes = _upstream_nodes(emission)
+        has_legacy_rim = any(n.type == 'LAYER_WEIGHT' or n.name == "UPKG_RimMix" for n in emission_nodes)
+        if has_legacy_rim:
+            for lk in list(emission.links):
+                links.remove(lk)
+            if hasattr(emission, "default_value"):
+                emission.default_value = (0.0, 0.0, 0.0, 1.0)
+            if strength is not None:
+                strength.default_value = 0.0
+            for node in list(emission_nodes):
+                if node.type in {'LAYER_WEIGHT', 'MATH', 'MIX', 'MIX_RGB'} or node.name == "UPKG_RimMix":
+                    nodes.remove(node)
+            for node in list(emission_nodes):
+                if node.name not in {"Principled BSDF", "Material Output"} and not any(sock.is_linked for sock in node.outputs):
+                    nodes.remove(node)
+            changed = True
+    elif strength is not None and any(n.type == 'LAYER_WEIGHT' for n in nodes):
+        # Older builds sometimes left the rim network disconnected from the
+        # emission socket while still leaving its strength enabled.
+        strength.default_value = 0.0
+        for node in list(nodes):
+            if node.type == 'LAYER_WEIGHT':
+                nodes.remove(node)
+                changed = True
+
+    if changed:
+        mat["upkg_node_cleanup"] = "legacy_shadow_rim_v1"
+    return changed
 
 
 def set_material_look_mode(mat, mode):
@@ -90,11 +182,7 @@ def set_material_look_mode(mat, mode):
             if base_col is not None:
                 links.new(sh_mix.outputs[2], base_col)
         if rim_mix is not None:
-            rim_mix.mute = False
-            if em_col is not None:
-                links.new(rim_mix.outputs[2], em_col)
-            if em_str is not None and em_str.default_value < 1.0:
-                em_str.default_value = 1.0
+            rim_mix.mute = True
 
     elif mode == "PBR":
         if sh_mix is not None:
@@ -191,7 +279,7 @@ def build_material(md, get_image, shader_name):
     col = colors.get(ckey, (1.0, 1.0, 1.0, 1.0)) if ckey else (1.0, 1.0, 1.0, 1.0)
     mat["upkg_orig_base_col"] = (col[0], col[1], col[2], 1.0)
     tkey = sm.primary_tex_key(md, family=family, shader_name=shader_name)
-    base = tex_node(tkey, False, -900, 300) if tkey else None
+    base = tex_node(tkey, False, -900, 500) if tkey else None
     tinted = col[:3] != (1.0, 1.0, 1.0)
     if base is not None:
         base.image.alpha_mode = 'CHANNEL_PACKED'
@@ -199,7 +287,7 @@ def build_material(md, get_image, shader_name):
             mix = nodes.new("ShaderNodeMix")
             mix.data_type = 'RGBA'
             mix.blend_type = 'MULTIPLY'
-            mix.location = (-400, 300)
+            mix.location = (-400, 500)
             mix.inputs["Factor"].default_value = 1.0
             mix.inputs[7].default_value = (col[0], col[1], col[2], 1.0)
             links.new(base.outputs["Color"], mix.inputs[6])
@@ -212,44 +300,9 @@ def build_material(md, get_image, shader_name):
         bsdf.inputs["Base Color"].default_value = (col[0], col[1], col[2], 1.0)
         base_color_out = None
 
-    # ---- toon shadow tinting (softly blends shadow color into base color for EEVEE/Cycles preview)
-    shadow_enable = sm.SHADOW_ENABLE.get(family)
-    shadow_active = not (shadow_enable and floats.get(shadow_enable, 1.0) == 0.0)
-    sckey = sm.first_key(colors, sm.SHADOW_COLOR)
-    stkey = sm.first_key(tex, sm.SHADOW_TEX)
-    if shadow_active and (sckey or stkey):
-        sh_tex = tex_node(stkey, False, -900, 140) if stkey else None
-        sh_col = colors.get(sckey, (0.7, 0.7, 0.85, 1.0)) if sckey else (0.7, 0.7, 0.85, 1.0)
-        normal_n = nodes.new("ShaderNodeNewGeometry")
-        normal_n.location = (-850, 520)
-        dot_n = nodes.new("ShaderNodeVectorMath")
-        dot_n.operation = 'DOT_PRODUCT'
-        dot_n.location = (-660, 520)
-        dot_n.inputs[1].default_value = (0.35, 0.25, 0.9)
-        ramp = nodes.new("ShaderNodeValToRGB")
-        ramp.location = (-480, 520)
-        ramp.color_ramp.elements[0].position = 0.25
-        ramp.color_ramp.elements[0].color = (0.45, 0.45, 0.45, 1.0)
-        ramp.color_ramp.elements[1].position = 0.55
-        ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
-        links.new(normal_n.outputs["Normal"], dot_n.inputs[0])
-        links.new(dot_n.outputs["Value"], ramp.inputs["Fac"])
-
-        sh_mix = nodes.new("ShaderNodeMix")
-        sh_mix.name = "UPKG_ShadowMix"
-        sh_mix.data_type = 'RGBA'
-        sh_mix.blend_type = 'MULTIPLY'
-        sh_mix.location = (-220, 320)
-        links.new(ramp.outputs["Color"], sh_mix.inputs["Factor"])
-        if base_color_out is not None:
-            links.new(base_color_out, sh_mix.inputs[6])
-        else:
-            sh_mix.inputs[6].default_value = (col[0], col[1], col[2], 1.0)
-        if sh_tex is not None:
-            links.new(sh_tex.outputs["Color"], sh_mix.inputs[7])
-        else:
-            sh_mix.inputs[7].default_value = (sh_col[0], sh_col[1], sh_col[2], 1.0)
-        links.new(sh_mix.outputs[2], bsdf.inputs["Base Color"])
+    # Shader-specific shadow tint is preserved as Unity metadata rather than
+    # approximated with a world-facing Geometry/Dot Product ramp. That ramp
+    # produced false directional shading and edge artifacts on ordinary PBR previews.
 
     if amode != "OPAQUE":
         alpha_src = base.outputs["Alpha"] if base is not None else None
@@ -276,10 +329,10 @@ def build_material(md, get_image, shader_name):
 
     # ---- normal
     nkey = sm.first_key(tex, sm.NORMAL_TEX)
-    ntex = tex_node(nkey, True, -900, -400) if nkey else None
+    ntex = tex_node(nkey, True, -900, 0) if nkey else None
     if ntex is not None:
         nm = nodes.new("ShaderNodeNormalMap")
-        nm.location = (-400, -400)
+        nm.location = (-400, 0)
         bk = sm.first_key(floats, sm.BUMP_SCALE)
         nm.inputs["Strength"].default_value = floats[bk] if bk else 1.0
         links.new(ntex.outputs["Color"], nm.inputs["Color"])
@@ -287,20 +340,20 @@ def build_material(md, get_image, shader_name):
 
     # ---- metallic / roughness
     mkey = sm.first_key(tex, sm.METAL_TEX)
-    mtex = tex_node(mkey, True, -900, 0) if mkey else None
+    mtex = tex_node(mkey, True, -900, -400) if mkey else None
     mfk = sm.first_key(floats, sm.METAL_FLOAT)
     skey = sm.first_key(floats, sm.SMOOTH_FLOAT)
     smooth = floats[skey] if skey else 0.5
     if mtex is not None:
         mtex.image.alpha_mode = 'CHANNEL_PACKED'
         sep = nodes.new("ShaderNodeSeparateColor")
-        sep.location = (-600, 0)
+        sep.location = (-600, -400)
         links.new(mtex.outputs["Color"], sep.inputs["Color"])
         links.new(sep.outputs["Red"], bsdf.inputs["Metallic"])
         if sm.GLOSS_IN_ALPHA.get(family, False):
             inv = nodes.new("ShaderNodeMath")
             inv.operation = 'SUBTRACT'
-            inv.location = (-400, 0)
+            inv.location = (-400, -400)
             inv.inputs[0].default_value = 1.0
             links.new(mtex.outputs["Alpha"], inv.inputs[1])
             links.new(inv.outputs[0], bsdf.inputs["Roughness"])
@@ -314,23 +367,18 @@ def build_material(md, get_image, shader_name):
         bsdf.inputs["Roughness"].default_value = rough_val
         mat["upkg_orig_roughness"] = rough_val
 
-    # ---- emission + rim light + optional matcap
+    # ---- emission
+    # Only create emission when the Unity material actually declares a non-zero
+    # emission color or references an emission texture. Rim and MatCap properties
+    # are not treated as emission: doing so caused a permanent white glow on
+    # otherwise non-emissive materials. Their original values remain in the parsed
+    # Unity material data and can be mapped by future shader-family profiles.
     enable = sm.EMISSION_ENABLE.get(family)
     em_on = not (enable and floats.get(enable, 1.0) == 0.0)
     ekey = sm.first_key(colors, sm.EMISSION_COLOR)
     ecol = colors.get(ekey, (0.0, 0.0, 0.0, 1.0)) if (em_on and ekey) else (0.0, 0.0, 0.0, 1.0)
     etkey = sm.first_key(tex, sm.EMISSION_TEX)
     etex = tex_node(etkey, False, -900, -800) if (em_on and etkey) else None
-
-    rim_enable = sm.RIM_ENABLE.get(family)
-    rim_on = not (rim_enable and floats.get(rim_enable, 1.0) == 0.0)
-    rckey = sm.first_key(colors, sm.RIM_COLOR) if rim_on else None
-    rcol = colors.get(rckey, (0.0, 0.0, 0.0, 1.0)) if rckey else (0.0, 0.0, 0.0, 1.0)
-
-    mckey = sm.first_key(tex, sm.MATCAP_TEX)
-    mctex = tex_node(mckey, False, -900, -1220) if mckey else None
-    mcckey = sm.first_key(colors, sm.MATCAP_COLOR)
-    mccol = colors.get(mcckey, (1.0, 1.0, 1.0, 1.0)) if mcckey else (1.0, 1.0, 1.0, 1.0)
 
     em_socket = bsdf.inputs.get("Emission Color")
     str_socket = bsdf.inputs.get("Emission Strength")
@@ -339,10 +387,6 @@ def build_material(md, get_image, shader_name):
 
     if em_socket is not None:
         has_em = etex is not None or any(ecol[:3])
-        has_rim = rim_on and rckey is not None and any(rcol[:3])
-        has_matcap = mctex is not None and family in ("LILTOON", "POIYOMI", "MTOON", "VRCHAT_QUEST", "TOON")
-
-        current_em_col = (0.0, 0.0, 0.0, 1.0)
         if has_em and etex is not None:
             if ecol[:3] != (1.0, 1.0, 1.0) and any(ecol[:3]):
                 mix = nodes.new("ShaderNodeMix")
@@ -355,62 +399,12 @@ def build_material(md, get_image, shader_name):
                 links.new(mix.outputs[2], em_socket)
             else:
                 links.new(etex.outputs["Color"], em_socket)
-                current_em_col = (1.0, 1.0, 1.0, 1.0)
             if str_socket is not None:
                 str_socket.default_value = 1.0
                 mat["upkg_orig_em_strength"] = 1.0
         elif has_em:
             em_socket.default_value = (ecol[0], ecol[1], ecol[2], 1.0)
-            current_em_col = (ecol[0], ecol[1], ecol[2], 1.0)
             if str_socket is not None:
-                str_socket.default_value = 1.0
-                mat["upkg_orig_em_strength"] = 1.0
-
-        if has_rim:
-            lw = nodes.new("ShaderNodeLayerWeight")
-            lw.location = (-700, -1040)
-            rk = sm.first_key(floats, sm.RIM_POWER)
-            lw.inputs["Blend"].default_value = max(0.05, min(0.95, 1.0 / max(1.0, floats.get(rk, 3.0))))
-            sk = sm.first_key(floats, sm.RIM_STRENGTH)
-            r_strength = floats.get(sk, 1.0) if sk else 1.0
-            rim_mix = nodes.new("ShaderNodeMix")
-            rim_mix.name = "UPKG_RimMix"
-            rim_mix.data_type = 'RGBA'
-            rim_mix.blend_type = 'ADD'
-            rim_mix.location = (-220, -960)
-            rim_mix.inputs["Factor"].default_value = max(0.0, min(2.0, r_strength))
-            rim_mix.inputs[7].default_value = (rcol[0], rcol[1], rcol[2], 1.0)
-            links.new(lw.outputs["Facing"], rim_mix.inputs[0])
-            if has_em and etex is not None:
-                rim_mix.inputs[6].default_value = (1.0, 1.0, 1.0, 1.0)
-            else:
-                rim_mix.inputs[6].default_value = current_em_col
-            links.new(rim_mix.outputs[2], em_socket)
-            if str_socket is not None and str_socket.default_value < 1.0:
-                str_socket.default_value = 1.0
-                mat["upkg_orig_em_strength"] = 1.0
-
-        if has_matcap:
-            mc_mix = nodes.new("ShaderNodeMix")
-            mc_mix.name = "UPKG_MatCapMix"
-            mc_mix.data_type = 'RGBA'
-            mc_mix.blend_type = 'ADD'
-            mc_mix.location = (-220, -1220)
-            mc_mix.inputs["Factor"].default_value = 0.25
-            mc_mix.inputs[6].default_value = (0.0, 0.0, 0.0, 1.0)
-            if mccol[:3] != (1.0, 1.0, 1.0):
-                mc_tint = nodes.new("ShaderNodeMix")
-                mc_tint.data_type = 'RGBA'
-                mc_tint.blend_type = 'MULTIPLY'
-                mc_tint.location = (-500, -1220)
-                mc_tint.inputs["Factor"].default_value = 1.0
-                mc_tint.inputs[7].default_value = (mccol[0], mccol[1], mccol[2], 1.0)
-                links.new(mctex.outputs["Color"], mc_tint.inputs[6])
-                links.new(mc_tint.outputs[2], mc_mix.inputs[7])
-            else:
-                links.new(mctex.outputs["Color"], mc_mix.inputs[7])
-            links.new(mc_mix.outputs[2], em_socket)
-            if str_socket is not None and str_socket.default_value < 1.0:
                 str_socket.default_value = 1.0
                 mat["upkg_orig_em_strength"] = 1.0
 

@@ -1,11 +1,12 @@
 schema_version = "1.0.0"
 
 id = "upkg_blend"
-version = "1.3.55"
+version = "1.3.62"
 name = "UPKGBlend"
-tagline = "Import & Export Unitypackage files with automatically applied textures"
+tagline = "Import & export .unitypackage files with auto-applied textures"
 maintainer = "N1GHTMAR3"
-website = "https://github.com/nightmar3-xyu/UPKGBlend/issues"
+website = "https://github.com/nightmar3-xyu/UPKGBlend"
+support = "https://github.com/nightmar3-xyu/UPKGBlend/issues"
 type = "add-on"
 
 blender_version_min = "4.2.0"
@@ -17,4 +18,4 @@ license = [
 tags = ["Import-Export"]
 
 [permissions]
-files = "Read .unitypackage files and write exported assets to the export folder"
+files = "Read .unitypackage files and write exported assets"
