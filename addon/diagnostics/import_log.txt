@@ -1,0 +1,462 @@
+Material name alias: FBX 'ears.001' -> Unity 'Base Ears' (Assets/Nexxie Shark/Materials/Base Materials/Base Ears.mat)
+Material name alias: FBX 'Head.001' -> Unity 'Base Head' (Assets/Nexxie Shark/Materials/Base Materials/Base Head.mat)
+Material name alias: FBX 'Eyes' -> Unity 'Base Eyes' (Assets/Nexxie Shark/Materials/Base Materials/Base Eyes.mat)
+Material name alias: FBX 'Body' -> Unity 'Base Body' (Assets/Nexxie Shark/Materials/Base Materials/Base Body.mat)
+Material name alias: FBX 'Hair.001' -> Unity 'Base Hair' (Assets/Nexxie Shark/Materials/Base Materials/Base Hair.mat)
+Material name alias: FBX 'Tail.002' -> Unity 'Base Tail' (Assets/Nexxie Shark/Materials/Base Materials/Base Tail.mat)
+Material name alias: FBX 'Body.003' -> Unity 'Base Body' (Assets/Nexxie Shark/Materials/Base Materials/Base Body.mat)
+Material name alias: FBX 'Eyes.002' -> Unity 'Base Eyes' (Assets/Nexxie Shark/Materials/Base Materials/Base Eyes.mat)
+Material name alias: FBX 'Hair.003' -> Unity 'Base Hair' (Assets/Nexxie Shark/Materials/Base Materials/Base Hair.mat)
+Material name alias: FBX 'ears.001' -> Unity 'Base Ears' (Assets/Nexxie Shark/Materials/Base Materials/Base Ears.mat)
+Material name alias: FBX 'Head.001' -> Unity 'Base Head' (Assets/Nexxie Shark/Materials/Base Materials/Base Head.mat)
+Material name alias: FBX 'Eyes' -> Unity 'Base Eyes' (Assets/Nexxie Shark/Materials/Base Materials/Base Eyes.mat)
+Material name alias: FBX 'Body' -> Unity 'Base Body SFW' (Assets/Nexxie Shark/Materials/Base Materials/Base Body SFW.mat)
+Material name alias: FBX 'Hair.001' -> Unity 'Base Hair' (Assets/Nexxie Shark/Materials/Base Materials/Base Hair.mat)
+Clip go_dash_left_near: 0 curves converted, 5 skipped
+Clip main 3: 0 curves converted, 0 skipped
+Clip go_root_1m: 0 curves converted, 0 skipped
+Clip BFear: 5 curves converted, 0 skipped
+Clip go_flying_scale_smaller: 0 curves converted, 2 skipped
+Clip BAfraid: 4 curves converted, 0 skipped
+Clip Heart 0: 0 curves converted, 0 skipped
+Clip BBlepEyesClosed: 3 curves converted, 0 skipped
+Clip go_sleep_prone_180_low: 0 curves converted, 0 skipped
+Clip Mute Insert 1: 0 curves converted, 0 skipped
+Clip go_flying_drop: 0 curves converted, 5 skipped
+Clip BUnamusedBlep: 3 curves converted, 0 skipped
+Clip T_SmoothFloat 5: 0 curves converted, 0 skipped
+Clip Bodychain On: 0 curves converted, 0 skipped
+Clip Heart 1: 0 curves converted, 0 skipped
+Clip swimming idle back: 0 curves converted, 0 skipped
+Clip go_sleep_laydown_side(ByGireison)low: 0 curves converted, 0 skipped
+Clip go_flying_strait: 0 curves converted, 5 skipped
+Clip go_root_0.2m: 0 curves converted, 0 skipped
+Clip custom 6: 0 curves converted, 0 skipped
+Clip Squirt 1 (insert): 0 curves converted, 0 skipped
+Clip T_SmoothFloat 4: 0 curves converted, 0 skipped
+Clip MPB_Squish_ON: 0 curves converted, 0 skipped
+Clip go_dash_idle_near_backward: 0 curves converted, 5 skipped
+Clip T_SmoothFloat 1: 0 curves converted, 0 skipped
+Clip MPB_L_Gravity_Rotation: 0 curves converted, 0 skipped
+Clip swimming idle up: 0 curves converted, 0 skipped
+Clip go_root_3m: 0 curves converted, 0 skipped
+Clip Panosphere Off: 0 curves converted, 0 skipped
+Clip MPB_L_Squish 0: 0 curves converted, 0 skipped
+Clip PCS ON 1: 0 curves converted, 0 skipped
+Clip Bikini Top On: 0 curves converted, 0 skipped
+Clip T_SmoothFloat +1 4: 0 curves converted, 0 skipped
+Clip go_laydown_chill_idle_Cross: 0 curves converted, 0 skipped
+Clip go_jump_front_right: 0 curves converted, 0 skipped
+Clip go_stand_wide: 0 curves converted, 0 skipped
+Clip go_short_sitting: 0 curves converted, 0 skipped
+Clip Direction Offset Blend: 0 curves converted, 0 skipped
+Clip Tail Default: 1 curves converted, 0 skipped
+Clip go_laydown_side_legs_forward: 0 curves converted, 0 skipped
+Clip MFlushed: 4 curves converted, 0 skipped
+Clip go_pose_desktop: 0 curves converted, 0 skipped
+Clip Shoes Off: 3 curves converted, 0 skipped
+Clip go_hovering_45_side: 0 curves converted, 0 skipped
+Clip T_SmoothFloat 3: 0 curves converted, 0 skipped
+Clip go_laydown_hip_lift: 0 curves converted, 0 skipped
+Clip go_sit_straight: 0 curves converted, 0 skipped
+Clip go_cross_leg: 0 curves converted, 0 skipped
+Clip CPB_R_IsGrabbed_OFF: 0 curves converted, 0 skipped
+Clip go_fbt_hip_drift_-y: 0 curves converted, 0 skipped
+Clip go_pose_vr: 0 curves converted, 0 skipped
+Clip BAngryBlep: 5 curves converted, 0 skipped
+Clip go_fbt_hip_drift_z: 0 curves converted, 0 skipped
+Clip BEyes Closed Happy: 4 curves converted, 0 skipped
+Clip CPB_L_IsGrabbed_ON: 0 curves converted, 0 skipped
+Clip Top Tech Hoodie: 0 curves converted, 0 skipped
+Clip go_root_0.25%_seated_1.25: 0 curves converted, 0 skipped
+Clip AltShirt Off: 0 curves converted, 0 skipped
+Clip go_hovering_side: 0 curves converted, 0 skipped
+Clip main OFF: 0 curves converted, 0 skipped
+Clip go_dash_right_far: 0 curves converted, 5 skipped
+Clip Receivers On: 0 curves converted, 0 skipped
+Clip go_laydown_relax(ByGireison): 0 curves converted, 0 skipped
+Clip CPB_Squish_OFF: 0 curves converted, 0 skipped
+Clip go_sit_knees_apart(ByGireison): 0 curves converted, 0 skipped
+Clip swimming idle down: 0 curves converted, 0 skipped
+Clip go_SmoothFloatX +: 0 curves converted, 0 skipped
+Clip Self-Service 0: 0 curves converted, 0 skipped
+Clip go_SmoothFloatY +: 0 curves converted, 0 skipped
+Clip BGrimaceClosedEyes: 4 curves converted, 0 skipped
+Clip go_SmoothFloatZ +: 0 curves converted, 0 skipped
+Clip go_flying_on: 0 curves converted, 5 skipped
+Clip MPB_Clipping_OFF: 0 curves converted, 0 skipped
+Clip go_seiza: 0 curves converted, 0 skipped
+Clip MGrimace: 2 curves converted, 0 skipped
+Clip go_fbt_hip_drift_y: 0 curves converted, 0 skipped
+Clip Bodysuit Drapes: 2 curves converted, 0 skipped
+Clip go_SmoothVelocity +: 0 curves converted, 0 skipped
+Clip custom 4: 0 curves converted, 0 skipped
+Clip MPB_R_Squish 0: 0 curves converted, 0 skipped
+Clip CPB_L_Squish 1: 0 curves converted, 0 skipped
+Clip CPB_L_IsGrabbed_OFF: 0 curves converted, 0 skipped
+Clip go_long_sitting_motion: 0 curves converted, 0 skipped
+Clip go_laydown_chill_Idle_long_cross: 0 curves converted, 0 skipped
+Clip Harness++ Off: 0 curves converted, 0 skipped
+Clip go_long_sitting: 0 curves converted, 0 skipped
+Clip go_prone_long_up: 0 curves converted, 0 skipped
+Clip !PCS Empty 0-1: 0 curves converted, 0 skipped
+Clip go_sit_crossed_legs_relax: 0 curves converted, 0 skipped
+Clip swimming idle: 0 curves converted, 0 skipped
+Clip go_FloatSmooth +: 0 curves converted, 0 skipped
+Clip MPB_PB_Defalut: 0 curves converted, 0 skipped
+Clip go_chair_off_remote: 0 curves converted, 0 skipped
+Clip BCrazy Blep: 4 curves converted, 0 skipped
+Clip go_dash_forward_near: 0 curves converted, 5 skipped
+Clip Self-Service 1: 0 curves converted, 0 skipped
+Clip go_init_afk_stop_crouch: 0 curves converted, 0 skipped
+Clip !PCS Empty 1-0: 0 curves converted, 0 skipped
+Clip MPB_L_IsGrabbed_ON: 0 curves converted, 0 skipped
+Clip MPB_R_Scale_Contacts 1: 0 curves converted, 0 skipped
+Clip MSmile: 1 curves converted, 0 skipped
+Clip go_jump_in_place_right: 0 curves converted, 0 skipped
+Clip Socks On: 0 curves converted, 0 skipped
+Clip Seethrough Off: 0 curves converted, 0 skipped
+Clip Bikini Top Off: 0 curves converted, 0 skipped
+Clip go_SmoothVelocity -: 0 curves converted, 0 skipped
+Clip go_laydown_side(ByGireison): 0 curves converted, 0 skipped
+Clip swimming forward up: 0 curves converted, 0 skipped
+Clip go_dash_idle_near_foward: 0 curves converted, 5 skipped
+Clip Squirt 2 (orgasm) hold: 0 curves converted, 0 skipped
+Clip T_SmoothFloat 7: 0 curves converted, 0 skipped
+Clip BCrying: 3 curves converted, 0 skipped
+Clip BSadEyesClosed: 4 curves converted, 0 skipped
+Clip go_manual_afk_init: 0 curves converted, 0 skipped
+Clip T_SmoothFloat 2: 0 curves converted, 0 skipped
+Clip go_hovering_sprint_45: 0 curves converted, 0 skipped
+Clip go_FloatSmooth -: 0 curves converted, 0 skipped
+Clip go_jump_back: 0 curves converted, 0 skipped
+Clip swimming forward -50 up: 0 curves converted, 0 skipped
+Clip go_grind_ramp: 0 curves converted, 0 skipped
+Clip MPB_PB_Normal_OFF: 0 curves converted, 0 skipped
+Clip go_sit_knees_apart_in_cross: 0 curves converted, 0 skipped
+Clip go_long_sitting_short: 0 curves converted, 0 skipped
+Clip BFlushedCaught: 5 curves converted, 0 skipped
+Clip Self-Touch 1: 0 curves converted, 0 skipped
+Clip Tail Left: 0 curves converted, 0 skipped
+Clip Seethrough On Alt: 0 curves converted, 0 skipped
+Clip BYikes: 6 curves converted, 0 skipped
+Clip T_SmoothFloat +1 2: 0 curves converted, 0 skipped
+Clip go_kneeling: 0 curves converted, 0 skipped
+Clip BAngry Snarl: 4 curves converted, 0 skipped
+Clip Bodysuit Florida Bikini: 2 curves converted, 0 skipped
+Clip go_empty_clip: 0 curves converted, 0 skipped
+Clip go_empty_clip_loop: 0 curves converted, 0 skipped
+Clip go_seated_knees_apart_radial: 0 curves converted, 0 skipped
+Clip go_dash_backward_far: 0 curves converted, 5 skipped
+Clip BSadSmile: 5 curves converted, 0 skipped
+Clip Wet Off: 0 curves converted, 0 skipped
+Clip CPB_R_IsGrabbed_ON: 0 curves converted, 0 skipped
+Clip go_empty_clip_1_frame: 0 curves converted, 0 skipped
+Clip MPB_L_Scale_Contacts 0: 0 curves converted, 0 skipped
+Clip go_chair_off: 0 curves converted, 1 skipped
+Clip go_fbt_hip_drift_x: 0 curves converted, 0 skipped
+Clip Squirt 2 (orgasm) release: 0 curves converted, 0 skipped
+Clip T_SmoothFloat 6: 0 curves converted, 0 skipped
+Clip go_dash_left_far: 0 curves converted, 5 skipped
+Clip BFlushedWorried: 5 curves converted, 0 skipped
+Clip main 1: 0 curves converted, 0 skipped
+Clip Ear Idle On: 0 curves converted, 0 skipped
+Clip BWorriedGrimace: 3 curves converted, 0 skipped
+Clip Hue Shift: 0 curves converted, 0 skipped
+Clip go_long_sitting_vr: 0 curves converted, 0 skipped
+Clip Harness++ On: 0 curves converted, 0 skipped
+Clip go_sit_crossed_leg: 0 curves converted, 0 skipped
+Clip Bodysuit Dinzee: 2 curves converted, 0 skipped
+Clip BWideSmileClosed: 4 curves converted, 0 skipped
+Clip go_laydown_chill_idle_long: 0 curves converted, 0 skipped
+Clip EEyes Closed: 1 curves converted, 0 skipped
+Clip go_SmoothFloatZ -: 0 curves converted, 0 skipped
+Clip go_root_2m: 0 curves converted, 0 skipped
+Clip BWideSmileWorried: 5 curves converted, 0 skipped
+Clip CPB_L_Collision: 0 curves converted, 1 skipped
+Clip go_sit_side_ankle_lock(ByGireison): 0 curves converted, 0 skipped
+Clip Bottom Pants: 0 curves converted, 0 skipped
+Clip CPB_L_Gravity_Rotation: 0 curves converted, 0 skipped
+Clip CPB_Clipping_ON: 0 curves converted, 0 skipped
+Clip main 2: 0 curves converted, 0 skipped
+Clip go_tpose_spinning: 0 curves converted, 0 skipped
+Clip go_flying_scale_default: 0 curves converted, 2 skipped
+Clip go_sleep_laydown_side(ByGireison)high: 0 curves converted, 0 skipped
+Clip BellyButtonP Off: 0 curves converted, 0 skipped
+Clip go_dash_backward_hovering: 0 curves converted, 0 skipped
+Clip MPB_Squish_OFF: 0 curves converted, 0 skipped
+Clip go_prone_long: 0 curves converted, 0 skipped
+Clip MPB_Interaction_OFF: 0 curves converted, 0 skipped
+Clip BEWW: 5 curves converted, 0 skipped
+Clip Bodysuit New Harness: 2 curves converted, 0 skipped
+Clip go_sit_knees_apart_in: 0 curves converted, 0 skipped
+Clip go_prone_default_vr: 0 curves converted, 0 skipped
+Clip go_flying_off: 0 curves converted, 5 skipped
+Clip go_root_0.25%_seated_1.5: 0 curves converted, 0 skipped
+Clip Tail Down: 0 curves converted, 0 skipped
+Clip MPB_R_IsGrabbed_ON: 0 curves converted, 0 skipped
+Clip Floor On: 0 curves converted, 0 skipped
+Clip go_sit_crossed_legs_relax_vr: 0 curves converted, 0 skipped
+Clip go_PoseRadial +: 0 curves converted, 0 skipped
+Clip go_stand_neckdown_widest: 0 curves converted, 0 skipped
+Clip go_dash_backward_hovering _45: 0 curves converted, 0 skipped
+Clip swimming forward: 0 curves converted, 0 skipped
+Clip T_SmoothFloat +1 3: 0 curves converted, 0 skipped
+Clip BFlushedUnamused: 6 curves converted, 0 skipped
+Clip go_dash_backward_near: 0 curves converted, 5 skipped
+Clip go_root_additive: 0 curves converted, 0 skipped
+Clip go_root_0.25%_seated_0.75: 0 curves converted, 0 skipped
+Clip T_SmoothFloat +1 7: 0 curves converted, 0 skipped
+Clip MPB_L_Scale_Contacts 1: 0 curves converted, 0 skipped
+Clip BSuggestive: 4 curves converted, 0 skipped
+Clip go_fbt_hip_drift_-z: 0 curves converted, 0 skipped
+Clip go_fbt_puppet_-z: 0 curves converted, 0 skipped
+Clip CPB_R_Scale_Contacts 0: 0 curves converted, 0 skipped
+Clip swimming forward -50: 0 curves converted, 0 skipped
+Clip Specular Off: 0 curves converted, 0 skipped
+Clip PCS ON 0: 0 curves converted, 0 skipped
+Clip MPB_Clipping_ON: 0 curves converted, 0 skipped
+Clip BFlushedShy: 8 curves converted, 0 skipped
+Clip go_dash_idle_far_forward: 0 curves converted, 5 skipped
+Clip BWinkyBlep: 4 curves converted, 0 skipped
+Clip go_seated_side_ankle_lock(ByGireison): 0 curves converted, 0 skipped
+Clip go_flying_down: 0 curves converted, 5 skipped
+Clip BWideSmileEvil: 5 curves converted, 0 skipped
+Clip go_dash_backward: 0 curves converted, 0 skipped
+Clip EAngry: 2 curves converted, 0 skipped
+Clip MPB_R_Gravity_Rotation: 0 curves converted, 0 skipped
+Clip go_hovering_stand: 0 curves converted, 0 skipped
+Clip go_root_0.00%: 0 curves converted, 0 skipped
+Clip MPB_Default: 0 curves converted, 0 skipped
+Clip Piercing Off: 0 curves converted, 0 skipped
+Clip BUneasyBlep: 5 curves converted, 0 skipped
+Clip go_seated_knees_straight: 0 curves converted, 0 skipped
+Clip go_sleep_prone_180_high: 0 curves converted, 0 skipped
+Clip BUneasy: 4 curves converted, 0 skipped
+Clip go_SmoothHeight +: 0 curves converted, 0 skipped
+Clip MSad: 2 curves converted, 0 skipped
+Clip BAngrySmile: 4 curves converted, 0 skipped
+Clip go_jump_front: 0 curves converted, 0 skipped
+Clip go_chair_on: 0 curves converted, 1 skipped
+Clip custom 5: 0 curves converted, 0 skipped
+Clip go_jump_in_place_right_mirror: 0 curves converted, 0 skipped
+Clip MPB_Interaction_ON: 0 curves converted, 0 skipped
+Clip T_SmoothFloat 0: 0 curves converted, 0 skipped
+Clip go_flying_prone_vr: 0 curves converted, 0 skipped
+Clip Top Cropped TShirt: 0 curves converted, 0 skipped
+Clip EWorried: 2 curves converted, 0 skipped
+Clip Bottom Booty Shorts: 0 curves converted, 0 skipped
+Clip Wet On: 0 curves converted, 0 skipped
+Clip go_flying_scale_bigger: 0 curves converted, 2 skipped
+Clip CPB_R_Squish 0: 0 curves converted, 0 skipped
+Clip CPB_L_Squish 0: 0 curves converted, 0 skipped
+Clip BWideSmileCrazy: 6 curves converted, 0 skipped
+Clip T_SmoothFloat +1 6: 0 curves converted, 0 skipped
+Clip Top Jacket: 0 curves converted, 0 skipped
+Clip go_asl_is_your_cat_friendly: 0 curves converted, 0 skipped
+Clip Sound Smash 0: 0 curves converted, 0 skipped
+Clip go_additive_reference_pose_frame_1: 0 curves converted, 0 skipped
+Clip custom 8: 0 curves converted, 0 skipped
+Clip CPB_PB_ON: 0 curves converted, 0 skipped
+Clip go_seated_one_leg_cross: 0 curves converted, 0 skipped
+Clip Ear Idle Off: 0 curves converted, 0 skipped
+Clip Specular On: 0 curves converted, 0 skipped
+Clip BWinkySmile: 3 curves converted, 0 skipped
+Clip go_hovering_walk: 0 curves converted, 0 skipped
+Clip CPB_Interaction_ON: 0 curves converted, 0 skipped
+Clip T_SmoothFloat +1 1: 0 curves converted, 0 skipped
+Clip custom 3: 0 curves converted, 0 skipped
+Clip CPB_R_Scale_Contacts 1: 0 curves converted, 0 skipped
+Clip custom 1: 0 curves converted, 0 skipped
+Clip go_laydown_side: 0 curves converted, 0 skipped
+Clip go_sleep_laydown_back(ByGireison)high: 0 curves converted, 0 skipped
+Clip CPB_PB_OFF: 0 curves converted, 2 skipped
+Clip Contact In: 0 curves converted, 1 skipped
+Clip go_dash_mid_side: 0 curves converted, 0 skipped
+Clip go_sit_side(ByWetCat): 0 curves converted, 0 skipped
+Clip BFlushedClosed: 5 curves converted, 0 skipped
+Clip go_flying_up: 0 curves converted, 5 skipped
+Clip Piercing On: 0 curves converted, 0 skipped
+Clip MHappy: 2 curves converted, 0 skipped
+Clip BSmug: 4 curves converted, 0 skipped
+Clip CPB_Default: 0 curves converted, 0 skipped
+Clip Content Closed Eyes: 5 curves converted, 0 skipped
+Clip go_SmoothFloatX-: 0 curves converted, 0 skipped
+Clip Bikini Bottom Off: 0 curves converted, 0 skipped
+Clip go_tpose: 0 curves converted, 0 skipped
+Clip Sound Moan 1: 0 curves converted, 0 skipped
+Clip Tail On: 0 curves converted, 0 skipped
+Clip MinLight: 0 curves converted, 0 skipped
+Clip go_hovering_runback: 0 curves converted, 0 skipped
+Clip MPB_PB_ON: 0 curves converted, 0 skipped
+Clip CPB_R_Scale: 0 curves converted, 1 skipped
+Clip Contact Out: 0 curves converted, 1 skipped
+Clip T_SmoothFloat +1: 0 curves converted, 0 skipped
+Clip go_laydown_chill_motion: 0 curves converted, 0 skipped
+Clip go_jump_front_right_mirror: 0 curves converted, 0 skipped
+Clip go_root_0.25%_seated_1.0: 0 curves converted, 0 skipped
+Clip Bikini Bottom On: 0 curves converted, 0 skipped
+Clip Floor Off: 0 curves converted, 0 skipped
+Clip go_PoseRadial -: 0 curves converted, 0 skipped
+Clip go_init_afk: 0 curves converted, 0 skipped
+Clip MPB_R_Scale_Contacts 0: 0 curves converted, 0 skipped
+Clip go_dash_idle_left_near: 0 curves converted, 5 skipped
+Clip go_sit_one_leg_cross: 0 curves converted, 0 skipped
+Clip CPB_Clipping_OFF: 0 curves converted, 0 skipped
+Clip go_cross_one_leg: 0 curves converted, 0 skipped
+Clip go_chair_sit_float: 0 curves converted, 0 skipped
+Clip CPB_L_Scale_Contacts 1: 0 curves converted, 0 skipped
+Clip CPB_Squish_ON: 0 curves converted, 0 skipped
+Clip Squirt 0: 0 curves converted, 0 skipped
+Clip Tops Off: 0 curves converted, 0 skipped
+Clip main 4: 0 curves converted, 0 skipped
+Clip Contact OFF: 0 curves converted, 1 skipped
+Clip go_sleep_laydown_back(ByGireison)low: 0 curves converted, 0 skipped
+Clip AltShirt On: 0 curves converted, 0 skipped
+Clip Panosphere On: 0 curves converted, 0 skipped
+Clip custom 7: 0 curves converted, 0 skipped
+Clip swimming idle back 180: 0 curves converted, 0 skipped
+Clip MPB_PB_Normal_ON: 0 curves converted, 2 skipped
+Clip swimming forward 50: 0 curves converted, 0 skipped
+Clip go_prone_default: 0 curves converted, 0 skipped
+Clip Bodysuits Off: 0 curves converted, 0 skipped
+Clip BWeary: 3 curves converted, 0 skipped
+Clip go_flying_crouch: 0 curves converted, 0 skipped
+Clip go_laydown_side_legs_forward_vr: 0 curves converted, 0 skipped
+Clip swimming idle back -180: 0 curves converted, 0 skipped
+Clip EWink: 2 curves converted, 0 skipped
+Clip go_flying_prone_desktop: 0 curves converted, 0 skipped
+Clip Sound Smash 1: 0 curves converted, 0 skipped
+Clip CPB_R_Collision: 0 curves converted, 1 skipped
+Clip go_fbt_puppet_center: 0 curves converted, 0 skipped
+Clip go_knees_down: 0 curves converted, 0 skipped
+Clip BLewdGrimace: 4 curves converted, 0 skipped
+Clip Contact Smash: 0 curves converted, 1 skipped
+Clip Tail Idle On: 0 curves converted, 0 skipped
+Clip MPB_L_IsGrabbed_OFF: 0 curves converted, 0 skipped
+Clip ESmall: 1 curves converted, 0 skipped
+Clip Ear Piercing On: 0 curves converted, 0 skipped
+Clip CPB_Interaction_OFF: 0 curves converted, 0 skipped
+Clip go_SmoothHeight -: 0 curves converted, 0 skipped
+Clip go_root_0.25%: 0 curves converted, 0 skipped
+Clip go_fbt_puppet_x: 0 curves converted, 0 skipped
+Clip CPB_L_Scale_Contacts 0: 0 curves converted, 0 skipped
+Clip EUnamused: 2 curves converted, 0 skipped
+Clip go_side_sit: 0 curves converted, 0 skipped
+Clip go_jump_back_center: 0 curves converted, 0 skipped
+Clip swimming forward 50 up: 0 curves converted, 0 skipped
+Clip MPB_L_Scale: 0 curves converted, 1 skipped
+Clip Bottom Jeans: 0 curves converted, 0 skipped
+Clip go_jump_back_right_mirror: 0 curves converted, 0 skipped
+Clip go_dash_forward_far: 0 curves converted, 5 skipped
+Clip Arm Warmers Off: 1 curves converted, 0 skipped
+Clip T_SmoothFloat +1 5: 0 curves converted, 0 skipped
+Clip Bodychain Off: 0 curves converted, 0 skipped
+Clip MPB_L_Collision: 0 curves converted, 1 skipped
+Clip Seethrough On: 0 curves converted, 0 skipped
+Clip Shoes On: 3 curves converted, 0 skipped
+Clip go_dash_idle_far_backward: 0 curves converted, 5 skipped
+Clip go_hovering_45: 0 curves converted, 0 skipped
+Assets/Nexxie Shark/Animations/Body/Tail Idle Off.anim: Error: F-Curve 'pose.bones["Shark Tail"].location[0]' already exists in action 'Tail Default|Armature'
+
+Clip go_stand_widest: 0 curves converted, 0 skipped
+Clip BellyButtonP On: 0 curves converted, 0 skipped
+Clip Audiolink On: 0 curves converted, 0 skipped
+Clip MPB_R_Squish 1: 0 curves converted, 0 skipped
+Clip MPB_PB_OFF: 0 curves converted, 2 skipped
+Clip CPB_PB_Normal_OFF: 0 curves converted, 0 skipped
+Clip go_fbt_puppet_z: 0 curves converted, 0 skipped
+Clip Socks Off: 0 curves converted, 0 skipped
+Clip go_squat: 0 curves converted, 0 skipped
+Clip go_dash_idle_left_far: 0 curves converted, 5 skipped
+Clip go_root_5m: 0 curves converted, 0 skipped
+Clip go_dash_forward: 0 curves converted, 0 skipped
+Clip go_fbt_hip_drift_-x: 0 curves converted, 0 skipped
+Clip Tail Right: 0 curves converted, 0 skipped
+Clip go_dash_right_near: 0 curves converted, 5 skipped
+Clip CPB_R_Squish 1: 0 curves converted, 0 skipped
+Clip go_sit_straight_cute_spread: 0 curves converted, 0 skipped
+Clip go_stand: 0 curves converted, 0 skipped
+Clip go_cross_one_leg_side: 0 curves converted, 0 skipped
+Clip custom 2: 0 curves converted, 0 skipped
+Clip go_w_sitting: 0 curves converted, 0 skipped
+Clip go_sit_straight_cute: 0 curves converted, 0 skipped
+Clip go_sit_back: 0 curves converted, 0 skipped
+Clip go_crawl: 0 curves converted, 0 skipped
+Clip go_dash_idle_right_near: 0 curves converted, 5 skipped
+Clip go_laydown_long_relax_asymmetric: 0 curves converted, 0 skipped
+Clip Bodysuit Slingkini: 2 curves converted, 0 skipped
+Clip go_root_4m: 0 curves converted, 0 skipped
+Clip Mute Insert 0: 0 curves converted, 0 skipped
+Clip Audiolink Off: 0 curves converted, 0 skipped
+Clip MPB_L_Squish 1: 0 curves converted, 0 skipped
+Clip go_manual_afk_idle: 0 curves converted, 0 skipped
+Clip go_SmoothFloatY -: 0 curves converted, 0 skipped
+Clip MPB_R_IsGrabbed_OFF: 0 curves converted, 0 skipped
+Clip MBlep: 1 curves converted, 0 skipped
+Clip go_laydown_relax(ByGireison)_vr: 0 curves converted, 0 skipped
+Clip go_prone_all_4_split: 0 curves converted, 0 skipped
+Clip go_seated_knees_straight_radial: 0 curves converted, 0 skipped
+Clip Tail Off: 0 curves converted, 0 skipped
+Clip go_seated_crossed_legs: 0 curves converted, 0 skipped
+Clip Receivers Off: 0 curves converted, 0 skipped
+Clip go_Jump_back_right: 0 curves converted, 0 skipped
+Clip Contact Start: 0 curves converted, 1 skipped
+Clip CPB_PB_Defalut: 0 curves converted, 0 skipped
+Clip go_dash_idle_right_far: 0 curves converted, 5 skipped
+Clip MPB_R_Collision: 0 curves converted, 1 skipped
+Clip go_sit_layback_one_leg_sided: 0 curves converted, 0 skipped
+Clip go_knockback: 0 curves converted, 0 skipped
+Clip go_hovering_mid_sprint: 0 curves converted, 0 skipped
+Clip go_root_0.25%_seated_0.5: 0 curves converted, 0 skipped
+Clip BCrazy: 3 curves converted, 0 skipped
+Clip CPB_L_Scale: 0 curves converted, 1 skipped
+Clip go_jump_in_place: 0 curves converted, 0 skipped
+Clip test smash hit: 0 curves converted, 1 skipped
+Clip go_hovering_135: 0 curves converted, 0 skipped
+Clip MPB_R_Scale: 0 curves converted, 1 skipped
+Clip go_sit_knees_apart_to_in: 0 curves converted, 0 skipped
+Clip Arm Warmers On: 1 curves converted, 0 skipped
+Clip go_w_sitting_up: 0 curves converted, 0 skipped
+Clip go_sit_straight_spread: 0 curves converted, 0 skipped
+Clip BWideSmileHappiness: 5 curves converted, 0 skipped
+Clip Bottoms Off: 0 curves converted, 0 skipped
+Clip go_seated_side(pack1ByWetCat): 0 curves converted, 0 skipped
+Clip Boops: 5 curves converted, 0 skipped
+Clip go_additive_reference_pose: 0 curves converted, 0 skipped
+Clip CPB_PB_Normal_ON: 0 curves converted, 2 skipped
+Clip Self-Touch 0: 0 curves converted, 0 skipped
+Clip CPB_R_Gravity_Rotation: 0 curves converted, 0 skipped
+Clip BFlushedAnger: 7 curves converted, 0 skipped
+Clip go_manual_afk_stop: 0 curves converted, 0 skipped
+Clip Tail Up: 0 curves converted, 0 skipped
+Clip Sound Moan 0: 0 curves converted, 0 skipped
+Clip Top Dinzee: 0 curves converted, 0 skipped
+Clip Ear Piercing Off: 0 curves converted, 0 skipped
+Clip Bottom Workout Shorts: 0 curves converted, 0 skipped
+Clip go_root_0.1m: 0 curves converted, 0 skipped
+Clip go_root_0.25%_seated_2.0: 0 curves converted, 0 skipped
+
+==== Textures that could not be linked (22) ====
+texture used by the model was not found in this package:  diffuse white  - pantsu .png   [used by: White - pantsu.001, White - pantsu.002]
+texture used by the model was not found in this package: base colorsuit blue harnes.png   [used by: OUTFIT.001, OUTFIT.002]
+texture used by the model was not found in this package: bb bottoms_normal_map.png   [used by: BB Bottomsbyssukiii., BB Bottomsbyssukiii..001]
+texture used by the model was not found in this package: bikini main_metallic.png   [used by: Bikini Main, Bikini Main.001, Bikini Main.002]
+texture used by the model was not found in this package: bikini main_normal_opengl.png   [used by: Bikini Main, Bikini Main.001, Bikini Main.002]
+texture used by the model was not found in this package: bikini main_roughness.png   [used by: Bikini Main, Bikini Main.001, Bikini Main.002]
+texture used by the model was not found in this package: black.png   [used by: Straps, Straps.001]
+texture used by the model was not found in this package: blaxk_normal_directx.png   [used by: Straps, Straps.001]
+texture used by the model was not found in this package: diffuse - pantsu .png   [used by: Black - pantsu.001, Black - pantsu.002]
+texture used by the model was not found in this package: dinzee's trackside hoodie bodysuit_metallic.png   [used by: Dinzee's Trackside Hoodie Bodysuit, Dinzee's Trackside Hoodie Bodysuit.001]
+texture used by the model was not found in this package: dinzee's trackside hoodie bodysuit_roughness.png   [used by: Dinzee's Trackside Hoodie Bodysuit, Dinzee's Trackside Hoodie Bodysuit.001]
+texture used by the model was not found in this package: lacesfixing_txtr.tga   [used by: LacesFixing, LacesFixing.001]
+texture used by the model was not found in this package: light blue.png   [used by: Skinny Jeans ZinpIA.001, Skinny Jeans ZinpIA.002]
+texture used by the model was not found in this package: normal - pantsu.png   [used by: Black - pantsu.001, Black - pantsu.002]
+texture used by the model was not found in this package: normal white  - pantsu .png   [used by: White - pantsu.001, White - pantsu.002]
+texture used by the model was not found in this package: normal.png   [used by: OUTFIT.001, OUTFIT.002]
+texture used by the model was not found in this package: roughness  white - pantsu .png   [used by: White - pantsu.001, White - pantsu.002]
+texture used by the model was not found in this package: roughness - pantsu .png   [used by: Black - pantsu.001, Black - pantsu.002]
+texture used by the model was not found in this package: shorts   [used by: Shorts.001, Shorts.002]
+texture used by the model was not found in this package: shorts.002_metallic.png   [used by: Shorts.001, Shorts.002]
+texture used by the model was not found in this package: teeth n claws.png   [used by: Teeth n Claws.002]
+texture used by the model was not found in this package: tongue.png   [used by: Tongue.002]
