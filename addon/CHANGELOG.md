@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.63
+
+- Added an independent package-preservation pass that copies every valid scanned Unitypackage asset, regardless of Blender import-category, folder, or content-picker selections.
+- Preserves original Unity asset paths and unknown file extensions.
+- Added `extraction_manifest.json` with per-asset preservation status, SHA-256 digests, archive extraction failures, and incomplete/invalid GUID-folder diagnostics.
+- Added streaming SHA-256 verification; existing files are reused only when their contents match, not merely their sizes.
+- Detects duplicate destination paths and preserves colliding assets separately under `_UPKGBlend_Conflicts`.
+- Reports invalid archive member paths and failed/incomplete asset reads rather than silently discarding them.
+- Kept Blender import selections and reconstruction handlers separate from raw package preservation.
+
+
 ## 1.3.62
 
 - Added Windows extended-length path handling for mirrored package assets, addressing deeply nested output paths that can exceed the traditional MAX_PATH limit.

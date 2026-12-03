@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.62
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.63
 
 import json
 import os
@@ -538,7 +538,11 @@ class Job:
         return self.scene
 
     def _mirror(self, e):
-        dest = package.safe_join(self.out_dir, e.unity_path)
+        # Use the exact destination chosen by the preservation pass. This is
+        # important when two GUIDs share a Unity pathname: the second asset
+        # lives under _UPKGBlend_Conflicts and must not overwrite the first.
+        rel = getattr(self, "preserved_paths", {}).get(e.guid, e.unity_path)
+        dest = package.safe_join(self.out_dir, rel)
         package.ensure_directory(os.path.dirname(dest))
         package.copy_asset(e.asset, dest)
         return dest
@@ -597,14 +601,16 @@ class Job:
         self.status = {}
 
         self.temp = tempfile.mkdtemp(prefix="unitypackage_")
-        self.set(0.0, "Extracting")
+        extraction_audit = []
+        scan_diagnostics = []
+        self.set(0.0, "Extracting package archive")
         yield
         max_gb = float(o.get("max_extract_size_gb", 8.0))
         max_bytes = int(max_gb * (1024**3)) if max_gb > 0 else 0
-        for frac in package.extract_iter(fp, self.temp, max_total_size=max_bytes):
-            self.set(0.15 * frac, "Extracting %d%%" % int(frac * 100))
+        for frac in package.extract_iter(fp, self.temp, max_total_size=max_bytes, audit=extraction_audit):
+            self.set(0.15 * frac, "Extracting archive %d%%" % int(frac * 100))
             yield
-        entries = self.entries = package.scan(self.temp)
+        entries = self.entries = package.scan(self.temp, diagnostics=scan_diagnostics)
         if not entries:
             raise ValueError(
                 "%s: the archive was extracted, but no Unitypackage GUID folders "
@@ -612,6 +618,34 @@ class Job:
                 "be an extra-compressed wrapper, a project/ZIP archive, or an "
                 "unsupported Unitypackage layout." % pkg_name
             )
+        # Preserve every scanned source asset before applying Blender import
+        # selections. Import checkboxes control Blender reconstruction only.
+        self.set(0.15, "Preserving all package assets")
+        yield
+        preservation = package.preserve_entries_iter(
+            entries, self.out_dir,
+            extraction_audit=extraction_audit,
+            scan_diagnostics=scan_diagnostics,
+        )
+        while True:
+            try:
+                preserved, total_assets = next(preservation)
+                frac = preserved / max(total_assets, 1)
+                self.set(0.15 + 0.10 * frac,
+                         "Preserving package assets %d/%d" % (preserved, total_assets))
+                yield
+            except StopIteration as completed:
+                extraction_report = completed.value
+                break
+        self.preserved_paths = {
+            item["guid"]: item["output_path"]
+            for item in extraction_report.get("assets", [])
+            if item.get("output_path")
+        }
+        if extraction_report["summary"].get("failed", 0):
+            self.log("Extraction preservation: %d assets failed; see extraction_manifest.json"
+                     % extraction_report["summary"]["failed"])
+
         # Index material and texture paths for both automatic and manual
         # name-matching modes. The index is also used to resolve FBX slot
         # aliases such as "Body" -> "Base Body".
@@ -671,7 +705,7 @@ class Job:
         for i, (kind, e, w) in enumerate(work):
             if self.cancelled:
                 return
-            self.set(0.15 + 0.85 * done / total, "%s (%d/%d)" % (e.basename, i + 1, len(work)))
+            self.set(0.25 + 0.75 * done / total, "%s (%d/%d)" % (e.basename, i + 1, len(work)))
             self.flush = True
             yield
             try:

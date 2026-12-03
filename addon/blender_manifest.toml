@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "upkg_blend"
-version = "1.3.62"
+version = "1.3.63"
 name = "UPKGBlend"
 tagline = "Import & export .unitypackage files with auto-applied textures"
 maintainer = "N1GHTMAR3"

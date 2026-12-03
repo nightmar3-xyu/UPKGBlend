@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.62
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.63
 # UPKGBlend - reads .unitypackage archives (no bpy needed).
 # A .unitypackage is a tar(.gz) with one folder per asset, named by the asset's GUID:
 #   <guid>/asset       the file itself (no extension)
@@ -33,11 +33,51 @@ def ensure_directory(path):
     os.makedirs(_io_path(path), exist_ok=True)
 
 
+def sha256_file(path, chunk_size=1024 * 1024):
+    """Return a streaming SHA-256 digest without loading the whole asset in memory."""
+    import hashlib
+    digest = hashlib.sha256()
+    with open(_io_path(path), "rb") as stream:
+        while True:
+            chunk = stream.read(chunk_size)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def copy_asset(src, dst):
-    """Copy an asset with Windows long-path support, preserving metadata."""
+    """Copy an asset with Windows long-path support and verify existing contents."""
     src_io, dst_io = _io_path(src), _io_path(dst)
-    if not os.path.isfile(dst_io) or os.path.getsize(dst_io) != os.path.getsize(src_io):
-        shutil.copy2(src_io, dst_io)
+    if os.path.isfile(dst_io):
+        try:
+            if os.path.getsize(dst_io) == os.path.getsize(src_io) and sha256_file(dst_io) == sha256_file(src_io):
+                return False
+        except OSError:
+            pass
+    os.makedirs(os.path.dirname(dst_io), exist_ok=True)
+    shutil.copy2(src_io, dst_io)
+    if os.path.getsize(dst_io) != os.path.getsize(src_io) or sha256_file(dst_io) != sha256_file(src_io):
+        raise IOError("Copied asset failed SHA-256 verification: %s" % dst)
+    return True
+
+
+def _valid_unity_path(path):
+    """Reject unsafe or ambiguous Unity paths instead of silently rewriting them."""
+    raw = (path or "").replace("\\\\", "/").replace("\\", "/").strip()
+    if not raw or "\\x00" in raw or raw.startswith("/") or raw.startswith("//"):
+        return False
+    if len(raw) >= 2 and raw[1] == ":":
+        return False
+    return all(part not in ("", ".", "..") for part in raw.split("/"))
+
+
+def _valid_archive_member_path(path):
+    """Validate tar member paths while allowing harmless leading './' components."""
+    raw = (path or "").replace("\\\\", "/").replace("\\", "/")
+    if not raw or "\\x00" in raw or raw.startswith("/") or (len(raw) >= 2 and raw[1] == ":"):
+        return False
+    return all(part != ".." for part in raw.split("/")) and bool(clean_unity_path(raw))
 
 
 def normalized_texture_stem(filename):
@@ -137,7 +177,7 @@ def _preflight_archive(filepath, dest, max_total_size=8 * 1024**3, max_files=250
     return total_size, file_count
 
 
-def extract_iter(filepath, dest, max_total_size=8 * 1024**3, max_files=250000):
+def extract_iter(filepath, dest, max_total_size=8 * 1024**3, max_files=250000, audit=None):
     """Stream-extract safely after checking expanded size, file count, and free space."""
     os.makedirs(dest, exist_ok=True)
     _preflight_archive(filepath, dest, max_total_size=max_total_size, max_files=max_files)
@@ -155,59 +195,148 @@ def extract_iter(filepath, dest, max_total_size=8 * 1024**3, max_files=250000):
                 if max_total_size and written + max(0, member.size) > max_total_size:
                     raise ValueError("Unitypackage exceeded the configured extraction-size limit during extraction.")
                 try:
+                    if not _valid_archive_member_path(member.name):
+                        raise ValueError("unsafe or invalid archive member path")
                     target = safe_join(dest, clean_unity_path(member.name))
-                except ValueError:
+                except ValueError as exc:
+                    if audit is not None:
+                        audit.append({"archive_path": member.name, "status": "skipped_invalid_path", "detail": str(exc)})
                     continue
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 src = tar.extractfile(member)
                 if src is None:
+                    if audit is not None:
+                        audit.append({"archive_path": member.name, "status": "failed", "detail": "archive member could not be read"})
                     continue
-                with src, open(target, "wb") as out:
-                    shutil.copyfileobj(src, out, length=1024 * 1024)
-                written += max(0, member.size)
+                actual = 0
+                try:
+                    with src, open(target, "wb") as out:
+                        while True:
+                            chunk = src.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                            actual += len(chunk)
+                    if actual != int(member.size):
+                        raise IOError("expected %d bytes, extracted %d" % (member.size, actual))
+                except Exception as exc:
+                    if audit is not None:
+                        audit.append({"archive_path": member.name, "status": "failed", "detail": str(exc)})
+                    try:
+                        os.remove(target)
+                    except OSError:
+                        pass
+                    continue
+                written += actual
                 yield min(f.tell() / total, 1.0)
 
 
-def scan(dest):
-    """Return {guid: Entry} for Unitypackage assets, including wrapped/nested archives.
-
-    Standard Unity exports put GUID folders directly in the archive root. Some
-    distributors wrap those folders in one or more named directories; recurse
-    so both layouts are supported.
-    """
+def scan(dest, diagnostics=None):
+    """Return {guid: Entry}; optionally report incomplete and duplicate GUID folders."""
     entries = {}
     for root, dirs, files in os.walk(dest):
-        # Do not follow symlinks and avoid descending into hidden/system folders.
-        dirs[:] = sorted(
-            d for d in dirs
-            if not d.startswith(".") and not os.path.islink(os.path.join(root, d))
-        )
+        dirs[:] = sorted(d for d in dirs
+                         if not d.startswith(".") and not os.path.islink(os.path.join(root, d)))
         file_set = set(files)
-        if "asset" not in file_set or "pathname" not in file_set:
-            continue  # ignore wrapper directories, folders, and incomplete entries
-
+        if "asset" not in file_set and "pathname" not in file_set:
+            continue
         guid = os.path.basename(root)
-        pn = os.path.join(root, "pathname")
-        asset = os.path.join(root, "asset")
+        if "asset" not in file_set or "pathname" not in file_set:
+            if diagnostics is not None:
+                missing = "asset" if "asset" not in file_set else "pathname"
+                diagnostics.append({"guid": guid, "folder": os.path.relpath(root, dest),
+                                    "status": "incomplete_guid_folder", "detail": "missing " + missing})
+            continue
+        pn, asset = os.path.join(root, "pathname"), os.path.join(root, "asset")
         try:
             with open(pn, "r", encoding="utf-8", errors="replace") as fh:
-                unity_path = clean_unity_path(fh.readline())
-            if not unity_path or not os.path.isfile(asset):
+                raw_path = fh.readline().rstrip("\\r\\n")
+            if not _valid_unity_path(raw_path):
+                if diagnostics is not None:
+                    diagnostics.append({"guid": guid, "status": "invalid_unity_path", "unity_path": raw_path})
+                continue
+            unity_path = clean_unity_path(raw_path)
+            if not os.path.isfile(asset):
+                if diagnostics is not None:
+                    diagnostics.append({"guid": guid, "status": "missing_asset", "unity_path": unity_path})
                 continue
             meta = os.path.join(root, "asset.meta")
-            entry = Entry(
-                guid, root, asset,
-                meta if os.path.isfile(meta) else None,
-                unity_path,
-            )
-        except OSError:
+            entry = Entry(guid, root, asset, meta if os.path.isfile(meta) else None, unity_path)
+        except OSError as exc:
+            if diagnostics is not None:
+                diagnostics.append({"guid": guid, "status": "scan_error", "detail": str(exc)})
             continue
-
-        # Duplicate GUIDs should not silently replace an earlier, valid entry.
-        if guid not in entries:
-            entries[guid] = entry
-
+        if guid in entries:
+            if diagnostics is not None:
+                diagnostics.append({"guid": guid, "status": "duplicate_guid",
+                                    "unity_path": unity_path, "kept_path": entries[guid].unity_path})
+            continue
+        entries[guid] = entry
     return entries
+
+
+def preserve_entries_iter(entries, output_dir, extraction_audit=None, scan_diagnostics=None):
+    """Yield after preserving each asset; return the completed extraction audit."""
+    import json
+    audit = {
+        "schema_version": 1,
+        "policy": "preserve_all_scanned_assets_independent_of_blender_selection",
+        "summary": {},
+        "assets": [],
+        "archive_extraction": extraction_audit or [],
+        "scan_diagnostics": scan_diagnostics or [],
+    }
+    claimed = {}
+    counts = {}
+    ordered = sorted(entries.items(), key=lambda item: (item[1].unity_path.casefold(), item[0]))
+    total = len(ordered)
+    for index, (guid, entry) in enumerate(ordered, 1):
+        record = {"guid": guid, "path": entry.unity_path, "kind": entry.kind, "source_size": entry.size}
+        try:
+            key = entry.unity_path.casefold()
+            dest = safe_join(output_dir, entry.unity_path)
+            previous = claimed.get(key)
+            if previous and previous != guid:
+                dest = safe_join(output_dir, "_UPKGBlend_Conflicts/%s/%s" % (guid, entry.unity_path))
+                record["collision_with_guid"] = previous
+                record["status"] = "path_collision_preserved_separately"
+            else:
+                if os.path.isfile(_io_path(dest)):
+                    if os.path.getsize(_io_path(dest)) == entry.size and sha256_file(dest) == sha256_file(entry.asset):
+                        record["status"] = "already_identical"
+                        record["output_path"] = entry.unity_path
+                        claimed.setdefault(key, guid)
+                        audit["assets"].append(record)
+                        counts[record["status"]] = counts.get(record["status"], 0) + 1
+                        yield index, total
+                        continue
+                    record["status"] = "replaced_existing_output"
+                else:
+                    record["status"] = "preserved"
+            copy_asset(entry.asset, dest)
+            record["output_path"] = os.path.relpath(dest, output_dir).replace(os.sep, "/")
+            record["output_size"] = os.path.getsize(_io_path(dest))
+            record["sha256"] = sha256_file(dest)
+            claimed.setdefault(key, guid)
+        except Exception as exc:
+            record["status"] = "failed"
+            record["error"] = str(exc)
+        audit["assets"].append(record)
+        counts[record["status"]] = counts.get(record["status"],  0) + 1
+        yield index, total
+
+    audit["summary"] = {
+        "discovered": len(entries),
+        "preserved_or_identical": counts.get("preserved", 0) + counts.get("already_identical", 0)
+                                 + counts.get("replaced_existing_output", 0)
+                                 + counts.get("path_collision_preserved_separately", 0),
+        "failed": counts.get("failed", 0),
+        "conflicts": counts.get("path_collision_preserved_separately", 0),
+        "statuses": counts,
+    }
+    with open(_io_path(os.path.join(output_dir, "extraction_manifest.json")), "w", encoding="utf-8") as stream:
+        json.dump(audit, stream, indent=2, ensure_ascii=False)
+    return audit
 
 
 def group_folders(entries, max_groups=30):
