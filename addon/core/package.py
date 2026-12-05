@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.63
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.64
 # UPKGBlend - reads .unitypackage archives (no bpy needed).
 # A .unitypackage is a tar(.gz) with one folder per asset, named by the asset's GUID:
 #   <guid>/asset       the file itself (no extension)

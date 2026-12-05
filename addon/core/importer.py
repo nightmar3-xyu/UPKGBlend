@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.63
+# UPKGBlend - Developed by N1GHTMAR3 | Version 1.3.64
 
 import json
 import os
@@ -18,7 +18,7 @@ from bpy_extras.io_utils import ImportHelper
 ADDON_PACKAGE = __package__.rsplit(".", 1)[0]
 
 from . import build, package, progress
-from .addon_utils import get_preferences, default_export_dir
+from .addon_utils import get_preferences
 from . import unity_assets as ua
 from . import shader_maps as sm
 
@@ -68,8 +68,12 @@ WHAT_TO_IMPORT_NAMES = (
 )
 
 
+EXPORT_FOLDER_MSG = "Choose an Export Folder in the UPKGBlend preferences before importing."
+
+
 def _export_root_from_prefs(prefs):
-    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else default_export_dir(ADDON_PACKAGE)
+    """The folder the user chose in the preferences, or "" if none was chosen."""
+    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else ""
 
 
 def _reset_preview_cache():
@@ -130,6 +134,8 @@ def _start_job(context, paths, opts, selected_guids=None):
     if prefs is None:
         raise RuntimeError("UPKGBlend preferences are not available yet. Please retry after Blender finishes loading.")
     root = _export_root_from_prefs(prefs)
+    if not root:
+        raise RuntimeError(EXPORT_FOLDER_MSG)
     full_opts = {n: getattr(context.window_manager.upkg_import_defaults, n, True) for n in OPT_NAMES}
     full_opts.update(opts)
     full_opts["auto_link"] = prefs.auto_link_materials
@@ -331,7 +337,7 @@ class UnitypackageAddonPreferences(bpy.types.AddonPreferences):
 
     export_dir: StringProperty(
         name="Export Folder",
-        description="Folder where textures, audio and other files are saved. Leave empty to use Documents/UPKGBlend",
+        description="Folder where textures, audio and other files are saved. You must choose one before importing",
         subtype='DIR_PATH',
         default="",
     ) # type: ignore
@@ -414,7 +420,8 @@ class UnitypackageAddonPreferences(bpy.types.AddonPreferences):
     def draw(self, context):
         lay = self.layout
         lay.prop(self, "export_dir")
-        lay.label(text="Leave empty to save to Documents/UPKGBlend.", icon='INFO')
+        if not self.export_dir:
+            lay.label(text="Choose an export folder before importing.", icon='ERROR')
         box = lay.box()
         box.label(text="Drag & drop")
         box.prop(self, "drop_what_to_import_dialog")
@@ -506,7 +513,7 @@ class Job:
                 try:
                     build.cleanup_legacy_material_nodes(m)
                 except Exception as ex:
-                    print("[UPKGBlend] Material cleanup skipped for %s: %s" % (m.name, ex))
+                    self.logs.append("Material cleanup skipped for %s: %s" % (m.name, ex))
 
         if opts["skip_existing"]:
             for im in bpy.data.images:
@@ -519,7 +526,6 @@ class Job:
             self.existing_models = {ob["upkg_guid"] for ob in bpy.data.objects if "upkg_guid" in ob}
 
     def log(self, msg):
-        print("[UPKGBlend]", msg)
         self.logs.append(msg)
 
     def set(self, frac, text):
@@ -1229,7 +1235,7 @@ class Job:
                 f.write("\n".join(lines))
             self.problem_total += len(self.problems)
         except OSError as ex:
-            print("[UPKGBlend] could not write reports:", ex)
+            self.logs.append("could not write reports: %s" % ex)
 
     def _cleanup_temp(self):
         if self.temp:
@@ -1254,7 +1260,6 @@ class Job:
                 msg += ", %d .psd saved to the export folder" % len(self.psd)
             if self.problem_total:
                 msg += " - %d textures could not be linked, see import_log.txt" % self.problem_total
-        print(msg)
         _status_text(msg)
 
 
@@ -2003,6 +2008,9 @@ class UNITYPACKAGE_OT_import_safe_fbx_bone_orient(bpy.types.Operator, ImportHelp
         if prefs is None:
             self.report({'ERROR'}, "UPKGBlend preferences are not ready. Please retry in a moment.")
             return {'CANCELLED'}
+        if not _export_root_from_prefs(prefs):
+            self.report({'ERROR'}, EXPORT_FOLDER_MSG)
+            return {'CANCELLED'}
         opts = {n: getattr(self, n) for n in OPT_NAMES}
         defs = context.window_manager.upkg_import_defaults
         for n in OPT_NAMES:
@@ -2027,6 +2035,9 @@ class UPKG_OT_open_export_folder(bpy.types.Operator):
             self.report({'ERROR'}, "UPKGBlend preferences are not ready. Please retry in a moment.")
             return {'CANCELLED'}
         root = _export_root_from_prefs(prefs)
+        if not root:
+            self.report({'ERROR'}, EXPORT_FOLDER_MSG)
+            return {'CANCELLED'}
         os.makedirs(root, exist_ok=True)
         bpy.ops.wm.path_open(filepath=root)
         return {'FINISHED'}

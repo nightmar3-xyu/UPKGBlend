@@ -50,6 +50,8 @@ class VIEW3D_PT_upkg_import_panel(bpy.types.Panel):
         box = layout.box()
         box.label(text="Export folder")
         box.prop(prefs, "export_dir", text="")
+        if not prefs.export_dir:
+            box.label(text="Choose a folder before importing.", icon='ERROR')
         box.operator("upkg.open_export_folder", icon='FILE_FOLDER')
 
         layout.operator("wm.upkgblend_open_issues", icon='URL')

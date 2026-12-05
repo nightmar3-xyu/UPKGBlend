@@ -23,7 +23,7 @@ from bpy.props import EnumProperty, StringProperty, CollectionProperty
 from bpy_extras.io_utils import ImportHelper
 
 from . import build, package, progress, unity_scan
-from .addon_utils import get_addon, get_preferences, default_export_dir
+from .addon_utils import get_addon, get_preferences
 from . import unity_assets as ua
 
 _JOB = None
@@ -37,7 +37,7 @@ def busy():
 
 
 def _export_root(prefs):
-    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else default_export_dir(ADDON_PACKAGE)
+    return bpy.path.abspath(prefs.export_dir) if prefs.export_dir else ""
 
 
 # ================================================================== the job
@@ -62,7 +62,7 @@ class MatJob:
         self.cur = ""
 
     def log(self, msg):
-        print("[UPKGBlend]", msg)
+        pass
 
     def _problem(self, reason, what):
         self.problems.setdefault((reason, what), set()).add(self.cur or "?")
@@ -293,7 +293,6 @@ class MatJob:
                     txt.write(self.report_text())
                 except Exception:
                     traceback.print_exc()
-        print(msg)
         from .importer import _status_text
         _status_text(msg)
 
@@ -396,6 +395,9 @@ class UPKG_OT_import_unity_material(bpy.types.Operator, ImportHelper):
         prefs = get_preferences(context)
         if prefs is None:
             self.report({'ERROR'}, "UPKGBlend preferences are not ready. Please retry in a moment.")
+            return {'CANCELLED'}
+        if not _export_root(prefs):
+            self.report({'ERROR'}, "Choose an Export Folder in the UPKGBlend preferences before importing.")
             return {'CANCELLED'}
         extra = bpy.path.abspath(self.texture_folder) if self.texture_folder else ""
         _JOB = MatJob(paths, names, self.apply_mode, extra, prefs)

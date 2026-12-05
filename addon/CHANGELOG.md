@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.64
+
+- Removed the startup banner and console output; messages now go to the import log and status bar.
+- Removed the default export folder. The add-on no longer touches the Documents folder or its own data folders: the user chooses the Export Folder in Preferences, and importing is blocked with a clear message until one is set.
+
 ## 1.3.63
 
 - Added an independent package-preservation pass that copies every valid scanned Unitypackage asset, regardless of Blender import-category, folder, or content-picker selections.
